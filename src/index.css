@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bs-primary: #4A90E2;
+    --bs-primary-dark: #2E6FBE;
+    --bs-secondary: #58CC7A;
+    --bs-secondary-dark: #34A857;
+    --bs-accent: #FFD166;
+    --bs-accent-dark: #E0A82E;
+    --bs-bg: #FAFBFD;
+    --bs-surface: #FFFFFF;
+    --bs-text: #1E293B;
+    --bs-muted: #475569;
+    --bs-border: #DCE6F2;
+  }
+
+  html {
+    font-family: 'Nunito', 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background-color: var(--bs-bg);
+    color: var(--bs-text);
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-color: var(--bs-bg);
+    color: var(--bs-text);
+  }
+
+  /* High-visibility accessible focus ring */
+  *:focus-visible {
+    outline: 4px solid #F59E0B;
+    outline-offset: 3px;
+  }
+}
+
+/* Accessibility theme variations */
+html.theme-warm {
+  --bs-bg: #FFFBEB;
+  --bs-surface: #FFFFFF;
+  --bs-border: #FDE68A;
+}
+
+html.theme-high-contrast {
+  --bs-bg: #0F172A;
+  --bs-surface: #1E293B;
+  --bs-text: #FFFFFF;
+  --bs-muted: #E2E8F0;
+  --bs-border: #FACC15;
+  --bs-primary: #38BDF8;
+  --bs-secondary: #4ADE80;
+  --bs-accent: #FACC15;
+}
+
+html.theme-high-contrast body,
+html.theme-high-contrast .bs-surface {
+  background-color: var(--bs-surface) !important;
+  color: var(--bs-text) !important;
+  border-color: var(--bs-border) !important;
+}
+
+html.theme-high-contrast .bs-page {
+  background-color: var(--bs-bg) !important;
+  color: var(--bs-text) !important;
+}
+
+html.theme-high-contrast .bs-muted {
+  color: var(--bs-muted) !important;
+}
+
+/* Font scale modes */
+html.font-normal {
+  font-size: 16px;
+}
+
+html.font-large {
+  font-size: 19px;
+}
+
+html.font-xlarge {
+  font-size: 22px;
+}
+
+/* Reduced motion */
+html.reduced-motion *,
+html.reduced-motion *::before,
+html.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Large touch targets for students */
+.touch-target {
+  min-height: 48px;
+  min-width: 48px;
+}
+
+.student-card-btn {
+  min-height: 64px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+@media (hover: hover) {
+  .student-card-btn:hover {
+    transform: translateY(-2px);
+  }
+}
+
+.student-card-btn:active {
+  transform: scale(0.98);
+}

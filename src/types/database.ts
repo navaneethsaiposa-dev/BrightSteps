@@ -1,0 +1,167 @@
+export type UserRole = 'student' | 'teacher' | 'parent';
+
+export type DifficultyLevel = 'beginner' | 'intermediate' | 'advanced';
+
+export type ModuleCategory =
+  | 'alphabets'
+  | 'numbers'
+  | 'shapes'
+  | 'colours'
+  | 'objects'
+  | 'daily_life';
+
+export type ActivityType =
+  | 'multiple_choice'
+  | 'matching'
+  | 'identify_object'
+  | 'counting'
+  | 'sequence';
+
+export type AgeGroup = '5-7' | '8-10' | '11-13' | '14-17' | '18+';
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  consent_accepted: boolean;
+  consent_updated_at?: string;
+}
+
+export interface StudentProfile {
+  id: string;
+  user_id?: string | null;
+  login_email?: string;
+  name: string;
+  avatar: 'owl' | 'bear' | 'bunny' | 'star' | 'fox' | 'panda';
+  age_group: AgeGroup;
+  learning_level: DifficultyLevel;
+  support_notes: string;
+  preferred_activities: ModuleCategory[];
+  assigned_modules: ModuleCategory[];
+  adaptive_enabled: boolean;
+  consecutive_correct: number;
+  consecutive_incorrect: number;
+  streak_days: number;
+  teacher_id: string;
+  parent_id?: string | null;
+  caregiver_contact?: string;
+  is_demo?: boolean;
+  created_at: string;
+}
+
+export interface DailyStep {
+  stepNumber: number;
+  title: string;
+  instruction: string;
+  visualKey: string;
+  audioText: string;
+}
+
+export interface LessonContent {
+  primaryLabel: string;
+  secondaryLabel?: string;
+  exampleWord?: string;
+  oneLineExplanation?: string;
+  visualType:
+    | 'alphabet'
+    | 'number'
+    | 'shape'
+    | 'colour'
+    | 'object'
+    | 'daily_life';
+  visualKey: string;
+  colourHex?: string;
+  subCategory?:
+    | 'Fruits'
+    | 'Vegetables'
+    | 'Animals'
+    | 'Vehicles'
+    | 'Household objects'
+    | 'School objects';
+  numericValue?: number;
+  steps?: DailyStep[];
+}
+
+export interface Lesson {
+  id: string;
+  title: string;
+  category: ModuleCategory;
+  sub_category?: string;
+  description: string;
+  difficulty_level: DifficultyLevel;
+  lesson_content: LessonContent;
+  audio_reference: string;
+  image_reference: string;
+  is_enabled: boolean;
+  order_index: number;
+  assigned_to?: string[]; // Optional student IDs if specifically targeted
+}
+
+export interface ActivityOption {
+  id: string;
+  label: string;
+  visualKey?: string;
+  colourHex?: string;
+  numericValue?: number;
+  matchPairId?: string;
+}
+
+export interface Activity {
+  id: string;
+  lesson_id: string;
+  category: ModuleCategory;
+  activity_type: ActivityType;
+  question: string;
+  audio_prompt: string;
+  options: ActivityOption[];
+  correct_answer: string | string[]; // option id or ordered list of step ids / pair ids
+  hint_text: string;
+  difficulty_level: DifficultyLevel;
+  is_enabled: boolean;
+}
+
+export interface LearningRecord {
+  id: string;
+  student_id: string;
+  lesson_id: string;
+  activity_id?: string | null;
+  category: ModuleCategory;
+  activity_name: string;
+  score: number;
+  attempts: number;
+  correct_count: number;
+  incorrect_count: number;
+  time_taken: number; // seconds
+  completion_status: 'in_progress' | 'completed' | 'needs_practice';
+  difficulty_at_attempt: DifficultyLevel;
+  completed_at: string;
+}
+
+export interface Reward {
+  id: string;
+  student_id: string;
+  reward_type: 'star' | 'badge' | 'milestone' | 'streak';
+  reward_name: string;
+  description: string;
+  icon_name: string;
+  earned_at: string;
+}
+
+export interface AccessibilitySettings {
+  fontSize: 'normal' | 'large' | 'xlarge';
+  theme: 'calm' | 'warm' | 'high-contrast';
+  reducedMotion: boolean;
+  audioEnabled: boolean;
+  soundEffectsEnabled: boolean;
+  speechRate: 'slow' | 'normal';
+  backgroundMusicEnabled: boolean;
+}
+
+export interface AdaptiveFeedback {
+  previousLevel: DifficultyLevel;
+  newLevel: DifficultyLevel;
+  reason: 'level_up' | 'simplify' | 'extra_support' | 'unchanged';
+  message: string;
+  recommendRepeatLesson: boolean;
+}

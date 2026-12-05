@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="BrightSteps Large App Icon">
+  <rect width="512" height="512" rx="108" fill="#4A90E2" />
+  <circle cx="256" cy="264" r="168" fill="#FFD166" />
+  <circle cx="204" cy="236" r="22" fill="#1E293B" />
+  <circle cx="308" cy="236" r="22" fill="#1E293B" />
+  <circle cx="212" cy="228" r="8" fill="#FFFFFF" />
+  <circle cx="316" cy="228" r="8" fill="#FFFFFF" />
+  <path d="M192 308 Q256 360 320 308" stroke="#1E293B" stroke-width="18" stroke-linecap="round" fill="none" />
+  <path d="M256 48 L274 90 L320 94 L284 124 L295 168 L256 144 L217 168 L228 124 L192 94 L238 90 Z" fill="#58CC7A" />
+</svg>
