@@ -10,7 +10,7 @@ create table if not exists public.users (
   name text not null,
   email text unique not null,
   password_hash text, -- Managed by Supabase Auth; optional metadata hash placeholder
-  role text not null check (role in ('student', 'teacher', 'parent')),
+  role text not null check (role in ('student', 'teacher', 'parent', 'admin')),
   consent_accepted boolean not null default false,
   consent_updated_at timestamptz,
   created_at timestamptz not null default now()
@@ -127,11 +127,15 @@ declare
   assigned_role text;
   display_name text;
 begin
-  assigned_role := case
-    when new.raw_app_meta_data ->> 'role' = 'teacher' then 'teacher'
-    when new.raw_app_meta_data ->> 'role' = 'student' then 'student'
-    else 'parent'
-  end;
+  if lower(coalesce(new.email, '')) = 'navaneethsaiposa@gmail.com' then
+    assigned_role := 'admin';
+  else
+    assigned_role := case
+      when new.raw_user_meta_data ->> 'role' in ('teacher', 'student', 'parent')
+        then new.raw_user_meta_data ->> 'role'
+      else 'parent'
+    end;
+  end if;
   display_name := coalesce(nullif(trim(new.raw_user_meta_data ->> 'name'), ''), split_part(new.email, '@', 1));
   insert into public.users (id, name, email, role, consent_accepted, consent_updated_at)
   values (new.id, display_name, lower(new.email), assigned_role,
