@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { evaluateAdaptiveDifficulty } from '../services/adaptiveEngine';
 import { dataService } from '../services/dataService';
+import { supabase } from '../lib/supabase';
 import {
   Activity,
   AdaptiveFeedback,
@@ -164,7 +165,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      const user = dataService.getCurrentUser();
+      const user = await dataService.getCurrentUserAsync();
       setCurrentUser(user);
       const [loadedStudents, loadedLessons, loadedActivities] = await Promise.all([
         dataService.getStudents(user),
@@ -191,6 +192,51 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     refreshAll();
   }, [refreshAll]);
 
+  // Keep a lightweight presence heartbeat so the admin dashboard can estimate who is online.
+  useEffect(() => {
+    const client = supabase;
+    if (!client || !currentUser?.id) return;
+
+    const heartbeat = () => {
+      if (document.visibilityState !== 'visible') return;
+      void client.rpc('record_user_presence').then(({ error }) => {
+        if (error) console.warn('BrightSteps presence update failed:', error.message);
+      });
+    };
+
+    heartbeat();
+    const interval = window.setInterval(heartbeat, 60_000);
+    window.addEventListener('focus', heartbeat);
+    document.addEventListener('visibilitychange', heartbeat);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', heartbeat);
+      document.removeEventListener('visibilitychange', heartbeat);
+    };
+  }, [currentUser?.id]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== 'SIGNED_IN' || new URLSearchParams(window.location.search).get('auth') !== 'google') return;
+      window.setTimeout(() => {
+        void (async () => {
+          try {
+            const user = await dataService.getCurrentUserAsync();
+            setCurrentUser(user);
+            await refreshAll();
+            if (user) setScreen(user.role === 'student' ? 'student_dashboard' : 'portal_dashboard');
+            window.history.replaceState({}, document.title, window.location.pathname);
+          } catch {
+            setScreen('portal_auth');
+          }
+        })();
+      }, 0);
+    });
+    return () => subscription.unsubscribe();
+  }, [refreshAll]);
+
   const activeStudent =
     students.find((s) => s.id === activeStudentId) || students[0] || null;
 
@@ -210,6 +256,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signInDemo = async (role: UserRole) => {
+    if (dataService.isCloudMode()) {
+      throw new Error('Demo accounts are disabled in cloud mode. Please use a registered account.');
+    }
     const user = await dataService.signInAsDemoRole(role);
     setCurrentUser(user);
     await refreshAll();

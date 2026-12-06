@@ -15,11 +15,14 @@ import {
 } from 'lucide-react';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import { useApp } from '../../context/AppContext';
+import { ComfortVoicePanel } from './ComfortVoicePanel';
 
 export const AccessibilityBar: React.FC = () => {
   const {
     settings,
     updateSettings,
+    language,
+    setLanguage,
     lastCaption,
     repeatLast,
     speechSupported,
@@ -88,6 +91,15 @@ export const AccessibilityBar: React.FC = () => {
 
           {/* Right: Audio, Repeat, Accessibility, Portal Switch */}
           <div className="flex items-center gap-1.5 sm:gap-2">
+            <label className="sr-only" htmlFor="brightsteps-app-language">App language</label>
+            <select id="brightsteps-app-language" value={language} onChange={(e) => setLanguage(e.target.value)} aria-label="Choose app language" className="touch-target max-w-[112px] sm:max-w-none px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs sm:text-sm font-bold">
+              <option value="en">English</option>
+              <option value="te">తెలుగు</option>
+              <option value="kn">ಕನ್ನಡ</option>
+              <option value="ta">தமிழ்</option>
+              <option value="hi">हिन्दी</option>
+              <option value="sa">संस्कृतम्</option>
+            </select>
             {isOffline && (
               <span
                 className="px-2.5 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold flex items-center gap-1"
@@ -310,6 +322,8 @@ export const AccessibilityBar: React.FC = () => {
                   ))}
                 </div>
               </div>
+
+              <ComfortVoicePanel />
 
               {/* Toggles */}
               <div className="space-y-2.5">
