@@ -32,7 +32,7 @@ Deno.serve(async (req: Request) => {
   const apiKey = Deno.env.get("GOOGLE_CLOUD_API_KEY");
   if (!apiKey) return json({ error: "Google Translation is not configured. Add GOOGLE_CLOUD_API_KEY to Supabase Edge Function secrets." }, 503);
 
-  const clientKey = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const clientKey = req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (isRateLimited(clientKey)) return json({ error: "Translation limit reached. Please wait one minute and try again." }, 429);
 
   try {
