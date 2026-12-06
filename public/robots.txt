@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://bright-steps-dominators11.vercel.app/sitemap.xml
