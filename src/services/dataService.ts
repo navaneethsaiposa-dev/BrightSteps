@@ -110,8 +110,25 @@ export const dataService = {
 
   // --- AUTHENTICATION & ROLE-BASED ACCESS ---
   getCurrentUser(): UserProfile | null {
+    if (supabase) return null;
     ensureSeeded();
     return readStorage<UserProfile | null>(STORAGE_KEYS.SESSION_USER, null);
+  },
+
+  async getCurrentUserAsync(): Promise<UserProfile | null> {
+    if (!supabase) return this.getCurrentUser();
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw new Error('Cloud session restore failed: ' + sessionError.message);
+    const authUser = sessionData.session?.user;
+    if (!authUser) {
+      localStorage.removeItem(STORAGE_KEYS.SESSION_USER);
+      return null;
+    }
+    const { data: profile, error } = await supabase.from('users')
+      .select('id,name,email,role,consent_accepted,consent_updated_at')
+      .eq('id', authUser.id).single();
+    if (error || !profile) throw new Error('Your account profile is missing or unavailable.');
+    return profile as UserProfile;
   },
 
   async signIn(email: string, password: string): Promise<{ user: UserProfile | null; error?: string }> {
