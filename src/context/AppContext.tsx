@@ -192,6 +192,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     refreshAll();
   }, [refreshAll]);
 
+  // Keep a lightweight presence heartbeat so the admin dashboard can estimate who is online.
+  useEffect(() => {
+    if (!supabase || !currentUser?.id) return;
+
+    const heartbeat = () => {
+      if (document.visibilityState !== 'visible') return;
+      void supabase.rpc('record_user_presence').then(({ error }) => {
+        if (error) console.warn('BrightSteps presence update failed:', error.message);
+      });
+    };
+
+    heartbeat();
+    const interval = window.setInterval(heartbeat, 60_000);
+    window.addEventListener('focus', heartbeat);
+    document.addEventListener('visibilitychange', heartbeat);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', heartbeat);
+      document.removeEventListener('visibilitychange', heartbeat);
+    };
+  }, [currentUser?.id]);
+
   useEffect(() => {
     if (!supabase) return;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
@@ -518,136 +541,3 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       label: `Toggle activity "${activity.activity_type.replace('_', ' ')}"`,
       undo: async () => {
         await dataService.updateActivity(activity);
-        setActivities((prev) => prev.map((a) => (a.id === activity.id ? activity : a)));
-      },
-      redo: async () => {
-        await dataService.updateActivity(saved);
-        setActivities((prev) => prev.map((a) => (a.id === saved.id ? saved : a)));
-      },
-    });
-  };
-
-  const isModuleScreen = screen === 'student_module';
-
-  const canUndo = isModuleScreen && activityUndoRedo
-    ? activityUndoRedo.canUndo
-    : undoStack.length > 0;
-  const canRedo = isModuleScreen && activityUndoRedo
-    ? activityUndoRedo.canRedo
-    : redoStack.length > 0;
-
-  const undoLabel =
-    isModuleScreen && activityUndoRedo
-      ? activityUndoRedo.undoLabel || 'Undo step'
-      : undoStack[undoStack.length - 1]?.label || 'Nothing to undo';
-
-  const redoLabel =
-    isModuleScreen && activityUndoRedo
-      ? activityUndoRedo.redoLabel || 'Redo step'
-      : redoStack[redoStack.length - 1]?.label || 'Nothing to redo';
-
-  const undo = useCallback(async () => {
-    if (screen === 'student_module' && activityUndoRedo) {
-      if (activityUndoRedo.canUndo) {
-        activityUndoRedo.undo();
-      }
-      return;
-    }
-    if (undoStack.length === 0) return;
-    const action = undoStack[undoStack.length - 1];
-    await action.undo();
-    setUndoStack((prev) => prev.slice(0, -1));
-    setRedoStack((prev) => [...prev, action]);
-    showNotice(`Undid: ${action.label}`);
-  }, [screen, activityUndoRedo, undoStack, showNotice]);
-
-  const redo = useCallback(async () => {
-    if (screen === 'student_module' && activityUndoRedo) {
-      if (activityUndoRedo.canRedo) {
-        activityUndoRedo.redo();
-      }
-      return;
-    }
-    if (redoStack.length === 0) return;
-    const action = redoStack[redoStack.length - 1];
-    await action.redo();
-    setRedoStack((prev) => prev.slice(0, -1));
-    setUndoStack((prev) => [...prev, action]);
-    showNotice(`Redid: ${action.label}`);
-  }, [screen, activityUndoRedo, redoStack, showNotice]);
-
-  // Global keyboard shortcuts: Ctrl+Z / Ctrl+Y (Cmd+Z / Cmd+Shift+Z on macOS)
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
-        return;
-      }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
-        e.preventDefault();
-        undo();
-      } else if (
-        (e.ctrlKey || e.metaKey) &&
-        (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))
-      ) {
-        e.preventDefault();
-        redo();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undo, redo]);
-
-  return (
-    <AppContext.Provider
-      value={{
-        screen,
-        setScreen,
-        selectedCategory,
-        setSelectedCategory,
-        currentUser,
-        students,
-        activeStudent,
-        selectActiveStudent,
-        lessons,
-        activities,
-        records,
-        rewards,
-        isLoading,
-        isOffline,
-        refreshAll,
-        signIn,
-        signInDemo,
-        register,
-        signOut,
-        recordAttemptAndAdapt,
-        createStudentProfile,
-        updateStudentProfile,
-        deleteStudentProfile,
-        updateStudentDifficulty,
-        assignModules,
-        createCustomLesson,
-        updateLessonItem,
-        toggleActivityEnabled,
-        canUndo,
-        canRedo,
-        undoLabel,
-        redoLabel,
-        historyNotice,
-        undo,
-        redo,
-        setActivityUndoRedo,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
-  );
-}
-
-export function useApp() {
-  const ctx = useContext(AppContext);
-  if (!ctx) {
-    throw new Error('useApp must be used within AppProvider');
-  }
-  return ctx;
-}
