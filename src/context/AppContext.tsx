@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { evaluateAdaptiveDifficulty } from '../services/adaptiveEngine';
 import { dataService } from '../services/dataService';
+import { supabase } from '../lib/supabase';
 import {
   Activity,
   AdaptiveFeedback,
@@ -189,6 +190,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     refreshAll();
+  }, [refreshAll]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event !== 'SIGNED_IN' || new URLSearchParams(window.location.search).get('auth') !== 'google') return;
+      window.setTimeout(() => {
+        void (async () => {
+          try {
+            const user = await dataService.getCurrentUserAsync();
+            setCurrentUser(user);
+            await refreshAll();
+            if (user) setScreen(user.role === 'student' ? 'student_dashboard' : 'portal_dashboard');
+            window.history.replaceState({}, document.title, window.location.pathname);
+          } catch {
+            setScreen('portal_auth');
+          }
+        })();
+      }, 0);
+    });
+    return () => subscription.unsubscribe();
   }, [refreshAll]);
 
   const activeStudent =
