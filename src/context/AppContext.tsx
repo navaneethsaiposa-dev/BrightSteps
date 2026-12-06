@@ -192,6 +192,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     refreshAll();
   }, [refreshAll]);
 
+  // Keep a lightweight presence heartbeat so the admin dashboard can estimate who is online.
+  useEffect(() => {
+    const client = supabase;
+    if (!client || !currentUser?.id) return;
+
+    const heartbeat = () => {
+      if (document.visibilityState !== 'visible') return;
+      void client.rpc('record_user_presence').then(({ error }) => {
+        if (error) console.warn('BrightSteps presence update failed:', error.message);
+      });
+    };
+
+    heartbeat();
+    const interval = window.setInterval(heartbeat, 60_000);
+    window.addEventListener('focus', heartbeat);
+    document.addEventListener('visibilitychange', heartbeat);
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', heartbeat);
+      document.removeEventListener('visibilitychange', heartbeat);
+    };
+  }, [currentUser?.id]);
+
   useEffect(() => {
     if (!supabase) return;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {

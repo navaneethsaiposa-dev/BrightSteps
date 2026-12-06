@@ -459,7 +459,9 @@ export const dataService = {
   async deleteStudent(studentId: string): Promise<void> {
     ensureSeeded();
     if (supabase) {
-      await supabase.from('students').delete().eq('id', studentId);
+      const { error } = await supabase.from('students').delete().eq('id', studentId);
+      if (error) throw new Error('Could not remove learner profile: ' + error.message);
+      return;
     }
     const all = readStorage<StudentProfile[]>(STORAGE_KEYS.STUDENTS, INITIAL_STUDENTS);
     writeStorage(
