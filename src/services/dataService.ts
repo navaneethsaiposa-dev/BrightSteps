@@ -138,18 +138,16 @@ export const dataService = {
       if (error || !data.user) {
         return { user: null, error: error?.message || 'Sign in failed.' };
       }
-      const { data: profile } = await supabase
+      const { data: profile, error: profileError } = await supabase
         .from('users')
-        .select('*')
+        .select('id,name,email,role,consent_accepted,consent_updated_at')
         .eq('id', data.user.id)
         .single();
-      const userObj: UserProfile = profile || {
-        id: data.user.id,
-        name: data.user.email?.split('@')[0] || 'User',
-        email: data.user.email || email,
-        role: 'teacher',
-        consent_accepted: true,
-      };
+      if (profileError || !profile) {
+        await supabase.auth.signOut();
+        return { user: null, error: 'Your account profile could not be loaded. Contact the project administrator.' };
+      }
+      const userObj = profile as UserProfile;
       writeStorage(STORAGE_KEYS.SESSION_USER, userObj);
       return { user: userObj };
     }
