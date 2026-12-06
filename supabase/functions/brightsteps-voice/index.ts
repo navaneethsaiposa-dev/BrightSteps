@@ -76,7 +76,7 @@ async function handle(req: Request): Promise<Response> {
       const providerForm = new FormData();
       providerForm.append("name", voiceName);
       providerForm.append("description", "BrightSteps personal learning voice; created with adult voice-owner authorization.");
-      providerForm.append("files", file, file.name || "voice-sample");
+      providerForm.append("files[]", file, file.name || "voice-sample");
       const response = await fetch("https://api.elevenlabs.io/v1/voices/add", {
         method: "POST",
         headers: { "xi-api-key": apiKey },
