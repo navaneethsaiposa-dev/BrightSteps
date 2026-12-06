@@ -160,14 +160,15 @@ create or replace function public.current_user_role()
 returns text
 language sql
 stable
-security definer
-as $$
-  select role from public.users where id = auth.uid();
+security invoker
+set search_path = ''
+as $
+  select role from public.users where id = (select auth.uid());
 $$;
 
 -- Users policies: users can view/update their own profile only
 create policy "users_select_own" on public.users
-  for select using (id = auth.uid());
+  for select to authenticated using (id = (select auth.uid()) or public.current_user_role() = 'admin');
 
 create policy "users_update_own" on public.users
   for update using (id = auth.uid());
@@ -177,10 +178,11 @@ create policy "users_update_own" on public.users
 -- Parents see only their linked children
 -- Students see only their own student record
 create policy "students_select_scoped" on public.students
-  for select using (
-    teacher_id = auth.uid()
-    or parent_id = auth.uid()
-    or user_id = auth.uid()
+  for select to authenticated using (
+    public.current_user_role() = 'admin'
+    or teacher_id = (select auth.uid())
+    or parent_id = (select auth.uid())
+    or user_id = (select auth.uid())
   );
 
 create policy "students_insert_teacher" on public.students
@@ -215,11 +217,12 @@ create policy "activities_manage_teacher" on public.activities
 
 -- Learning records policies: scoped strictly via student relationship
 create policy "records_select_scoped" on public.learning_records
-  for select using (
-    exists (
+  for select to authenticated using (
+    public.current_user_role() = 'admin'
+    or exists (
       select 1 from public.students s
       where s.id = learning_records.student_id
-        and (s.teacher_id = auth.uid() or s.parent_id = auth.uid() or s.user_id = auth.uid())
+        and (s.teacher_id = (select auth.uid()) or s.parent_id = (select auth.uid()) or s.user_id = (select auth.uid()))
     )
   );
 
@@ -234,11 +237,12 @@ create policy "records_insert_scoped" on public.learning_records
 
 -- Rewards policies: scoped strictly via student relationship
 create policy "rewards_select_scoped" on public.rewards
-  for select using (
-    exists (
+  for select to authenticated using (
+    public.current_user_role() = 'admin'
+    or exists (
       select 1 from public.students s
       where s.id = rewards.student_id
-        and (s.teacher_id = auth.uid() or s.parent_id = auth.uid() or s.user_id = auth.uid())
+        and (s.teacher_id = (select auth.uid()) or s.parent_id = (select auth.uid()) or s.user_id = (select auth.uid()))
     )
   );
 
