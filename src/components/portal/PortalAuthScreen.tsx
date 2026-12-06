@@ -110,7 +110,7 @@ export const PortalAuthScreen: React.FC = () => {
                 Welcome to BrightSteps
               </h1>
               <p className="text-sm text-slate-600 font-medium">
-                Simple and secure access for every learner •{' '
+                Simple and secure access for every learner •{' '}
                 {dataService.isCloudMode() ? 'Supabase Cloud Auth' : 'Local Persistent Mode'}
               </p>
             </div>
