@@ -52,6 +52,7 @@ export const ComfortVoicePanel: React.FC = () => {
   const [phrase, setPhrase] = useState('You are doing great. Let us learn together!');
   const [speaker, setSpeaker] = useState('Parent');
   const [recording, setRecording] = useState(false);
+  const [voicePermission, setVoicePermission] = useState(false);
   const [notice, setNotice] = useState('');
   const [recorder, setRecorder] = useState<MediaRecorder | null>(null);
   const [available, setAvailable] = useState(false);
@@ -80,6 +81,7 @@ export const ComfortVoicePanel: React.FC = () => {
     audioService.setSpeechVoice(value, language);
   };
   const startRecording = async () => {
+    if (!voicePermission) { setNotice('Please confirm that you are the voice owner or have the voice owner’s explicit permission.'); return; }
     if (!phrase.trim()) { setNotice('Enter a short phrase before recording.'); return; }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
       setNotice('Audio recording is not supported in this browser.'); return;
@@ -138,6 +140,10 @@ export const ComfortVoicePanel: React.FC = () => {
         <label className="block text-sm font-bold text-slate-700">Phrase to read
           <textarea value={phrase} onChange={e => setPhrase(e.target.value)} rows={2} maxLength={240} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3" />
         </label>
+        <label className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950 cursor-pointer">
+          <input type="checkbox" checked={voicePermission} onChange={e => setVoicePermission(e.target.checked)} className="mt-1 h-5 w-5 accent-sky-700" />
+          <span>I am recording my own voice, or I have the voice owner’s explicit permission. I understand this recording is saved on this device.</span>
+        </label>
         <label className="block text-sm font-bold text-slate-700">Recorded by
           <select value={speaker} onChange={e => setSpeaker(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-3">
             <option>Parent</option><option>Teacher</option><option>Caregiver</option>
@@ -154,7 +160,7 @@ export const ComfortVoicePanel: React.FC = () => {
           </div>)}
           {clips.length === 0 && <p className="text-xs text-slate-500">No familiar voice recordings saved yet.</p>}
         </div>
-        <p className="text-xs text-amber-800 bg-amber-50 rounded-xl p-3">Privacy note: these recordings are stored only in this browser on this device in this first version. They are not uploaded or shared between devices. Delete a recording here when it is no longer needed.</p>
+        <p className="text-xs text-amber-800 bg-amber-50 rounded-xl p-3">Privacy note: recordings stay in this browser on this device in this first version. They are not uploaded, shared between devices, or used to train an AI model. Delete a recording here when it is no longer needed. Do not record a child or another person without their appropriate permission.</p>
       </div>
       <div className="border-t border-sky-100 pt-4 space-y-1">
         <h4 className="font-extrabold text-slate-900">Optional AI voice clone</h4>
