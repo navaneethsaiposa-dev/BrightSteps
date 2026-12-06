@@ -13,6 +13,8 @@ import { useApp } from '../../context/AppContext';
 import { dataService } from '../../services/dataService';
 import { UserRole } from '../../types/database';
 
+const googleOAuthEnabled = import.meta.env.VITE_GOOGLE_OAUTH_ENABLED === 'true';
+
 export const PortalAuthScreen: React.FC = () => {
   const { signIn, signInDemo, register, setScreen } = useApp();
   const [mode, setMode] = useState<'login' | 'register'>('login');
@@ -28,6 +30,10 @@ export const PortalAuthScreen: React.FC = () => {
     setError('');
     if (!supabase) {
       setError('Google sign-in is unavailable because BrightSteps cloud authentication is not configured.');
+      return;
+    }
+    if (!googleOAuthEnabled) {
+      setError('Google sign-in is not enabled yet. The project administrator must finish the Google OAuth setup in Supabase and enable it in the production deployment.');
       return;
     }
     setBusy(true);
@@ -141,11 +147,11 @@ export const PortalAuthScreen: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void handleGoogleSignIn()}
-                disabled={busy || !dataService.isCloudMode()}
+                disabled={busy || !dataService.isCloudMode() || !googleOAuthEnabled}
                 className="w-full touch-target py-3 rounded-2xl border-2 border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-extrabold flex items-center justify-center gap-3 disabled:opacity-50"
               >
                 <span aria-hidden="true" className="text-xl font-black text-sky-700">G</span>
-                Continue with Google
+                {googleOAuthEnabled ? 'Continue with Google' : 'Google sign-in setup required'}
               </button>
               <div className="flex items-center gap-3 text-xs font-bold text-slate-400">
                 <span className="h-px flex-1 bg-slate-200" />
@@ -249,7 +255,7 @@ export const PortalAuthScreen: React.FC = () => {
             </button>
           </form>
           {mode === 'login' && (
-            <p className="text-xs text-slate-500 text-center">New Google accounts start with Parent / Caregiver access. Teacher and student roles require administrator approval. Google is used for sign-in identity only; BrightSteps does not request Gmail inbox access.</p>
+            <p className="text-xs text-slate-500 text-center">New Google accounts start with Parent / Caregiver access. Teacher and student roles require administrator approval. Google is used for sign-in identity only; BrightSteps does not request Gmail inbox access. {!googleOAuthEnabled && 'Google sign-in will become available after the OAuth provider is configured.'}</p>
           )}
         </div>
 
