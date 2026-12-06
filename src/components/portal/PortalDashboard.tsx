@@ -43,6 +43,7 @@ export const PortalDashboard: React.FC = () => {
   const [showDbInfo, setShowDbInfo] = useState(false);
 
   const isTeacher = currentUser?.role === 'teacher';
+  const isAdmin = currentUser?.role === 'admin';
 
   // Scoped records for visible students
   const visibleStudentIds = useMemo(() => new Set(students.map((s) => s.id)), [students]);
@@ -83,7 +84,7 @@ export const PortalDashboard: React.FC = () => {
 
   const navItems: Array<{ id: PortalTab; label: string; icon: React.ReactNode }> = [
     { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-5 h-5" /> },
-    { id: 'students', label: isTeacher ? 'Students' : 'My Child', icon: <Users className="w-5 h-5" /> },
+    { id: 'students', label: isAdmin ? 'All Learners' : isTeacher ? 'Students' : 'My Child', icon: <Users className="w-5 h-5" /> },
     { id: 'analytics', label: 'Analytics', icon: <BarChart3 className="w-5 h-5" /> },
     { id: 'history', label: 'Activity History', icon: <History className="w-5 h-5" /> },
     { id: 'lessons', label: 'Lessons', icon: <BookOpen className="w-5 h-5" /> },
