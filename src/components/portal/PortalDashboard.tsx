@@ -86,7 +86,6 @@ export const PortalDashboard: React.FC = () => {
     };
   }, [isAdmin]);
 
-
   // Scoped records for visible students
   const visibleStudentIds = useMemo(() => new Set(students.map((s) => s.id)), [students]);
   const scopedRecords = useMemo(
@@ -419,3 +418,26 @@ export const PortalDashboard: React.FC = () => {
                         <td className="py-3 pr-4">{rec.activity_name}</td>
                         <td className="py-3 pr-4 text-slate-600">
                           {new Date(rec.completed_at).toLocaleDateString()}
+                        </td>
+                        <td className="py-3 pr-4">{rec.attempts}</td>
+                        <td className="py-3 pr-4 font-extrabold text-sky-700">{rec.score}%</td>
+                        <td className="py-3 pr-4">
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-xs font-bold capitalize">
+                            {rec.completion_status.replace('_', ' ')}
+                          </span>
+                        </td>
+                        <td className="py-3 text-slate-600">{rec.time_taken}s</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'lessons' && <LessonManagerPanel isTeacher={canManageLearning} />}
+        </main>
+      </div>
+    </div>
+  );
+};
