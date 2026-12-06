@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { audioService } from '../services/audioService';
 import { dataService } from '../services/dataService';
 import { AccessibilitySettings } from '../types/database';
-import { installDocumentTranslation } from '../services/translationService';
+import { installDocumentTranslation, translateBatch } from '../services/translationService';
 
 interface AccessibilityContextValue {
   settings: AccessibilitySettings;
@@ -70,7 +70,15 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
     localStorage.removeItem('bs_voice_uri');
   };
 
-  const speak = (text: string, force = false) => audioService.speak(text, { force });
+  const speak = (text: string, force = false) => {
+    if (language === 'en') {
+      audioService.speak(text, { force });
+      return;
+    }
+    void translateBatch([text], language)
+      .then(([translated]) => audioService.speak(translated || text, { force }))
+      .catch(() => audioService.speak(text, { force }));
+  };
   const repeatLast = () => {
     if (lastCaption) audioService.speak(lastCaption, { force: true });
   };
