@@ -3,11 +3,13 @@ import { audioService } from '../services/audioService';
 import { dataService } from '../services/dataService';
 import { AccessibilitySettings } from '../types/database';
 import { installDocumentTranslation, translateBatch } from '../services/translationService';
+import { speakWithCloud, stopCloudSpeech } from '../services/speechService';
 
 interface AccessibilityContextValue {
   settings: AccessibilitySettings;
   updateSettings: (partial: Partial<AccessibilitySettings>) => void;
   lastCaption: string;
+  speechNotice: string;
   speak: (text: string, force?: boolean) => void;
   repeatLast: () => void;
   speechSupported: boolean;
@@ -21,6 +23,7 @@ const AccessibilityContext = createContext<AccessibilityContextValue | undefined
 const LANGUAGE_LOCALES: Record<string, string> = {
   en: 'en-IN', te: 'te-IN', kn: 'kn-IN', ta: 'ta-IN', hi: 'hi-IN', sa: 'sa-IN',
 };
+const CLOUD_SPEECH_LANGUAGES = new Set(['te', 'kn', 'ta', 'hi']);
 
 export function AccessibilityProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AccessibilitySettings>(() =>
@@ -28,10 +31,12 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
   );
   const [language, setLanguageState] = useState(() => localStorage.getItem('bs_app_language') || 'en');
   const [lastCaption, setLastCaption] = useState<string>("Let's learn together!");
+  const [speechNotice, setSpeechNotice] = useState('');
   const [isSettingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
-    audioService.onCaption((caption) => setLastCaption(caption));
+    audioService.onCaption(setLastCaption);
+    audioService.onSpeechStatus(setSpeechNotice);
   }, []);
 
   useEffect(() => {
@@ -42,6 +47,7 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
       speechRate: settings.speechRate,
       backgroundMusicEnabled: settings.backgroundMusicEnabled,
     });
+    if (!settings.audioEnabled) stopCloudSpeech();
     const root = document.documentElement;
     root.classList.remove('font-normal', 'font-large', 'font-xlarge');
     root.classList.add(`font-${settings.fontSize}`);
@@ -53,6 +59,7 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
   useEffect(() => {
     document.documentElement.lang = LANGUAGE_LOCALES[language] || 'en-IN';
     audioService.setSpeechVoice('', LANGUAGE_LOCALES[language] || 'en-IN');
+    setSpeechNotice('');
     return installDocumentTranslation(language);
   }, [language]);
 
@@ -70,22 +77,56 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
     localStorage.removeItem('bs_voice_uri');
   };
 
+  const playTranslated = async (text: string, force: boolean, alreadyTranslated = false) => {
+    if (!text || (!settings.audioEnabled && !force)) return;
+    let speechText = text;
+    if (!alreadyTranslated) {
+      try {
+        const [translated] = await translateBatch([text], language);
+        speechText = translated || text;
+      } catch {
+        setSpeechNotice('Translation is unavailable. Speaking the original English text instead.');
+        audioService.setSpeechVoice('', 'en-IN');
+        audioService.speak(text, { force });
+        return;
+      }
+    }
+    audioService.updateCaption(speechText);
+    if (CLOUD_SPEECH_LANGUAGES.has(language)) {
+      try {
+        if (await speakWithCloud(speechText, language)) {
+          setSpeechNotice('');
+          return;
+        }
+      } catch {
+        setSpeechNotice('Cloud speech is not configured or could not connect. Trying a device voice.');
+      }
+    }
+    audioService.setSpeechVoice('', LANGUAGE_LOCALES[language] || 'en-IN');
+    audioService.speak(speechText, { force });
+  };
+
   const speak = (text: string, force = false) => {
     if (language === 'en') {
+      audioService.setSpeechVoice('', 'en-IN');
       audioService.speak(text, { force });
       return;
     }
-    void translateBatch([text], language)
-      .then(([translated]) => audioService.speak(translated || text, { force }))
-      .catch(() => audioService.speak(text, { force }));
+    void playTranslated(text, force);
   };
+
   const repeatLast = () => {
-    if (lastCaption) audioService.speak(lastCaption, { force: true });
+    if (!lastCaption || (!settings.audioEnabled)) return;
+    if (language === 'en' || language === 'sa') {
+      audioService.speak(lastCaption, { force: true });
+      return;
+    }
+    void playTranslated(lastCaption, true, true);
   };
 
   return (
     <AccessibilityContext.Provider value={{
-      settings, updateSettings, lastCaption, speak, repeatLast,
+      settings, updateSettings, lastCaption, speechNotice, speak, repeatLast,
       speechSupported: audioService.isSpeechSupported(),
       isSettingsOpen, setSettingsOpen, language, setLanguage,
     }}>
