@@ -194,13 +194,15 @@ export const dataService = {
     }
 
     if (supabase) {
-      if (params.role !== 'parent') return { user: null, error: 'Only parent/caregiver accounts can self-register. Teacher and student accounts must be created by an administrator.' };
       const normalizedEmail = params.email.trim().toLowerCase();
+      if (!['parent', 'teacher', 'student'].includes(params.role)) {
+        return { user: null, error: 'Administrator accounts are provisioned only for the verified owner email.' };
+      }
       const consentUpdatedAt = new Date().toISOString();
       const { data, error } = await supabase.auth.signUp({
         email: normalizedEmail,
         password: params.password,
-        options: { data: { name: params.name.trim(), role: 'parent', consent_accepted: true, consent_updated_at: consentUpdatedAt } },
+        options: { data: { name: params.name.trim(), role: params.role, consent_accepted: true, consent_updated_at: consentUpdatedAt } },
       });
       if (error || !data.user) return { user: null, error: error?.message || 'Registration failed.' };
       if (!data.session) return { user: null, error: 'Registration received. Please verify your email, then sign in.' };
