@@ -41,7 +41,7 @@ const translatableAttributes = ['aria-label', 'title', 'placeholder', 'alt'];
 function canTranslate(node: Text): boolean {
   const value = (node.nodeValue || '').trim();
   if (value.length < 2 || !/[A-Za-z]/.test(value)) return false;
-  if (/^(https?:\\/\\/|[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,})/.test(value)) return false;
+  if (value.includes('://') || value.includes('@')) return false;
   return !node.parentElement?.closest(ignoredSelector);
 }
 
