@@ -50,7 +50,11 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
     root.classList.toggle('reduced-motion', settings.reducedMotion);
   }, [settings]);
 
-  useEffect(() => installDocumentTranslation(language), [language]);
+  useEffect(() => {
+    document.documentElement.lang = LANGUAGE_LOCALES[language] || 'en-IN';
+    audioService.setSpeechVoice('', LANGUAGE_LOCALES[language] || 'en-IN');
+    return installDocumentTranslation(language);
+  }, [language]);
 
   const updateSettings = (partial: Partial<AccessibilitySettings>) => {
     setSettings((prev) => ({ ...prev, ...partial }));
