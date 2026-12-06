@@ -371,7 +371,8 @@ export const dataService = {
 
     if (supabase) {
       const { data, error } = await supabase.from('students').insert(newStudent).select().single();
-      if (!error && data) return { student: data as StudentProfile };
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return { student: data as StudentProfile };
     }
 
     const all = readStorage<StudentProfile[]>(STORAGE_KEYS.STUDENTS, INITIAL_STUDENTS);
@@ -446,7 +447,8 @@ export const dataService = {
         .eq('id', cleanUpdated.id)
         .select()
         .single();
-      if (!error && data) return data as StudentProfile;
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return data as StudentProfile;
     }
     const all = readStorage<StudentProfile[]>(STORAGE_KEYS.STUDENTS, INITIAL_STUDENTS);
     const next = all.map((s) => (s.id === cleanUpdated.id ? cleanUpdated : s));
@@ -491,7 +493,8 @@ export const dataService = {
     };
     if (supabase) {
       const { data, error } = await supabase.from('lessons').insert(created).select().single();
-      if (!error && data) return data as Lesson;
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return data as Lesson;
     }
     writeStorage(STORAGE_KEYS.LESSONS, [...lessons, created]);
     return created;
@@ -506,7 +509,8 @@ export const dataService = {
         .eq('id', updated.id)
         .select()
         .single();
-      if (!error && data) return data as Lesson;
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return data as Lesson;
     }
     const lessons = readStorage<Lesson[]>(STORAGE_KEYS.LESSONS, INITIAL_LESSONS);
     writeStorage(
@@ -537,7 +541,8 @@ export const dataService = {
         .eq('id', updated.id)
         .select()
         .single();
-      if (!error && data) return data as Activity;
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return data as Activity;
     }
     const all = readStorage<Activity[]>(STORAGE_KEYS.ACTIVITIES, INITIAL_ACTIVITIES);
     writeStorage(
@@ -559,7 +564,8 @@ export const dataService = {
         query = query.in('student_id', studentIds);
       }
       const { data, error } = await query;
-      if (!error && data) return data as LearningRecord[];
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return data as LearningRecord[];
     }
     const all = readStorage<LearningRecord[]>(STORAGE_KEYS.RECORDS, INITIAL_RECORDS);
     const sorted = [...all].sort(
@@ -586,7 +592,8 @@ export const dataService = {
         .insert(created)
         .select()
         .single();
-      if (!error && data) return data as LearningRecord;
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return data as LearningRecord;
     }
     const all = readStorage<LearningRecord[]>(STORAGE_KEYS.RECORDS, INITIAL_RECORDS);
     writeStorage(STORAGE_KEYS.RECORDS, [created, ...all]);
@@ -602,7 +609,8 @@ export const dataService = {
         query = query.in('student_id', studentIds);
       }
       const { data, error } = await query;
-      if (!error && data) return data as Reward[];
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return data as Reward[];
     }
     const all = readStorage<Reward[]>(STORAGE_KEYS.REWARDS, INITIAL_REWARDS);
     const sorted = [...all].sort(
@@ -623,7 +631,8 @@ export const dataService = {
     };
     if (supabase) {
       const { data, error } = await supabase.from('rewards').insert(created).select().single();
-      if (!error && data) return data as Reward;
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return data as Reward;
     }
     const all = readStorage<Reward[]>(STORAGE_KEYS.REWARDS, INITIAL_REWARDS);
     writeStorage(STORAGE_KEYS.REWARDS, [created, ...all]);
