@@ -24,6 +24,7 @@ export const AccessibilityBar: React.FC = () => {
     language,
     setLanguage,
     lastCaption,
+    speechNotice,
     repeatLast,
     speechSupported,
     isSettingsOpen,
@@ -210,7 +211,7 @@ export const AccessibilityBar: React.FC = () => {
         <div className="bg-slate-50 border-t border-slate-200 px-3 py-1 text-center text-xs sm:text-sm text-slate-700 flex items-center justify-center gap-2">
           <Volume2 className="w-4 h-4 text-sky-600 shrink-0" aria-hidden="true" />
           <span className="truncate max-w-3xl font-medium" aria-live="polite">
-            {historyNotice ? historyNotice : lastCaption}
+            {historyNotice ? historyNotice : speechNotice || lastCaption}
             {!speechSupported && !historyNotice && ' (Text guidance active)'}
           </span>
         </div>
