@@ -8,9 +8,12 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
 import { useApp } from '../../context/AppContext';
 import { dataService } from '../../services/dataService';
 import { UserRole } from '../../types/database';
+
+const googleOAuthEnabled = import.meta.env.VITE_GOOGLE_OAUTH_ENABLED === 'true';
 
 export const PortalAuthScreen: React.FC = () => {
   const { signIn, signInDemo, register, setScreen } = useApp();
@@ -22,6 +25,33 @@ export const PortalAuthScreen: React.FC = () => {
   const [consentAccepted, setConsentAccepted] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const handleGoogleSignIn = async () => {
+    setError('');
+    if (!supabase) {
+      setError('Google sign-in is unavailable because BrightSteps cloud authentication is not configured.');
+      return;
+    }
+    if (!googleOAuthEnabled) {
+      setError('Google sign-in is not enabled yet. The project administrator must finish the Google OAuth setup in Supabase and enable it in the production deployment.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/?auth=google`,
+          queryParams: { prompt: 'select_account' },
+        },
+      });
+      if (oauthError) setError(oauthError.message);
+    } catch {
+      setError('Could not start Google sign-in. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -111,6 +141,25 @@ export const PortalAuthScreen: React.FC = () => {
               Create Account
             </button>
           </div>
+
+          {mode === 'login' && (
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={() => void handleGoogleSignIn()}
+                disabled={busy || !dataService.isCloudMode() || !googleOAuthEnabled}
+                className="w-full touch-target py-3 rounded-2xl border-2 border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-extrabold flex items-center justify-center gap-3 disabled:opacity-50"
+              >
+                <span aria-hidden="true" className="text-xl font-black text-sky-700">G</span>
+                {googleOAuthEnabled ? 'Continue with Google' : 'Google sign-in setup required'}
+              </button>
+              <div className="flex items-center gap-3 text-xs font-bold text-slate-400">
+                <span className="h-px flex-1 bg-slate-200" />
+                OR SIGN IN WITH EMAIL
+                <span className="h-px flex-1 bg-slate-200" />
+              </div>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'register' && (
@@ -205,6 +254,9 @@ export const PortalAuthScreen: React.FC = () => {
               {busy ? 'Please wait...' : mode === 'login' ? 'Sign In to Portal' : 'Register & Continue'}
             </button>
           </form>
+          {mode === 'login' && (
+            <p className="text-xs text-slate-500 text-center">New Google accounts start with Parent / Caregiver access. Teacher and student roles require administrator approval. Google is used for sign-in identity only; BrightSteps does not request Gmail inbox access. {!googleOAuthEnabled && 'Google sign-in will become available after the OAuth provider is configured.'}</p>
+          )}
         </div>
 
         {/* Instant Demo Access + Privacy Summary */}

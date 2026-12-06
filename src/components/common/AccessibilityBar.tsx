@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import { useApp } from '../../context/AppContext';
+import { ComfortVoicePanel } from './ComfortVoicePanel';
 
 export const AccessibilityBar: React.FC = () => {
   const {
@@ -310,6 +311,8 @@ export const AccessibilityBar: React.FC = () => {
                   ))}
                 </div>
               </div>
+
+              <ComfortVoicePanel />
 
               {/* Toggles */}
               <div className="space-y-2.5">
