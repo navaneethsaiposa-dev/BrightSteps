@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Mic, Play, Square, Trash2, Volume2, Upload, WandSparkles } from 'lucide-react';
 import { audioService } from '../../services/audioService';
 import { supabase } from '../../lib/supabase';
+import { translateBatch } from '../../services/translationService';
+import { speakWithCloud } from '../../services/speechService';
 
 type VoiceClip = { id: string; phrase: string; speaker: string; language: string; blob: Blob; createdAt: number };
 type VoiceClone = { voice_id: string; voice_name: string; created_at: string };
@@ -126,7 +128,27 @@ export const ComfortVoicePanel: React.FC = () => {
     audio.onerror = () => URL.revokeObjectURL(url);
     void audio.play();
   };
-  const speakPreview = () => audioService.speak('Hello! Let us learn together. You are doing well.', { force: true });
+  const speakPreview = async () => {
+    const sourceText = phrase.trim() || 'Hello! Let us learn together. You are doing well.';
+    const targetLanguage = language.slice(0, 2);
+    try {
+      const [translated] = await translateBatch([sourceText], targetLanguage);
+      const speechText = translated || sourceText;
+      if (['te', 'kn', 'ta', 'hi'].includes(targetLanguage)) {
+        if (await speakWithCloud(speechText, targetLanguage)) {
+          setNotice('BrightSteps cloud voice is playing.');
+          return;
+        }
+      }
+      audioService.setSpeechVoice(voiceURI, language);
+      audioService.speak(speechText, { force: true });
+      setNotice('Playing the available device voice.');
+    } catch (error) {
+      audioService.setSpeechVoice(voiceURI, language);
+      audioService.speak(sourceText, { force: true });
+      setNotice(error instanceof Error ? error.message : 'Cloud voice is unavailable; trying the device voice.');
+    }
+  };
 
   const createClone = async () => {
     if (!supabase) { setNotice('BrightSteps sign-in is required for AI voice cloning.'); return; }
@@ -217,7 +239,7 @@ export const ComfortVoicePanel: React.FC = () => {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={speakPreview} className="touch-target rounded-xl bg-sky-700 px-4 py-2.5 text-white font-bold flex items-center gap-2"><Volume2 size={18}/> Preview voice</button>
-        {!available && <p className="text-xs text-amber-800" role="status">No {LANGUAGES.find(x => x.code === language)?.label} speech voice was found on this device. Captions remain available; install a system voice or choose another language.</p>}
+        {!available && <p className="text-xs text-amber-800" role="status">No {LANGUAGES.find(x => x.code === language)?.label} speech voice was found on this device. BrightSteps cloud speech will be used when configured; otherwise install this language's system voice.</p>}
       </div>
       <div className="border-t border-sky-100 pt-4 space-y-3">
         <h4 className="font-extrabold text-slate-900">Record a familiar phrase</h4>
