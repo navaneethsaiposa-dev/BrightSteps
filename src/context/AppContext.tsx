@@ -194,11 +194,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Keep a lightweight presence heartbeat so the admin dashboard can estimate who is online.
   useEffect(() => {
-    if (!supabase || !currentUser?.id) return;
+    const client = supabase;
+    if (!client || !currentUser?.id) return;
 
     const heartbeat = () => {
       if (document.visibilityState !== 'visible') return;
-      void supabase.rpc('record_user_presence').then(({ error }) => {
+      void client.rpc('record_user_presence').then(({ error }) => {
         if (error) console.warn('BrightSteps presence update failed:', error.message);
       });
     };
