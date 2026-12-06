@@ -6,6 +6,8 @@ class AudioService {
   private speechEnabled = true;
   private sfxEnabled = true;
   private speechRate: 'slow' | 'normal' = 'slow';
+  private speechVoiceURI = localStorage.getItem('bs_voice_uri') || '';
+  private speechLanguage = localStorage.getItem('bs_voice_language') || 'en-IN';
   private bgMusicInterval: number | null = null;
   private onCaptionCallback: ((text: string) => void) | null = null;
 
@@ -26,6 +28,11 @@ class AudioService {
     } else {
       this.stopCalmBackground();
     }
+  }
+
+  public setSpeechVoice(voiceURI: string, language: string) {
+    this.speechVoiceURI = voiceURI;
+    this.speechLanguage = language;
   }
 
   public onCaption(cb: (text: string) => void) {
@@ -57,7 +64,9 @@ class AudioService {
     try {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'en-US';
+      utterance.lang = this.speechLanguage;
+      const selectedVoice = window.speechSynthesis.getVoices().find(v => v.voiceURI === this.speechVoiceURI);
+      if (selectedVoice) utterance.voice = selectedVoice;
       utterance.rate = this.speechRate === 'slow' ? 0.82 : 0.96;
       utterance.pitch = 1.05;
       utterance.volume = 1;
