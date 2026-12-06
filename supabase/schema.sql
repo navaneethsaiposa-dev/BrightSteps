@@ -41,7 +41,7 @@ create table if not exists public.students (
 
 -- 3. LESSONS
 create table if not exists public.lessons (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   title text not null,
   category text not null check (category in ('alphabets', 'numbers', 'shapes', 'colours', 'objects', 'daily_life')),
   sub_category text default '',
@@ -58,8 +58,8 @@ create table if not exists public.lessons (
 
 -- 4. ACTIVITIES
 create table if not exists public.activities (
-  id uuid primary key default gen_random_uuid(),
-  lesson_id uuid not null references public.lessons(id) on delete cascade,
+  id text primary key default gen_random_uuid()::text,
+  lesson_id text not null,
   activity_type text not null check (activity_type in ('multiple_choice', 'matching', 'identify_object', 'counting', 'sequence')),
   question text not null,
   options jsonb not null default '[]'::jsonb,
@@ -74,8 +74,8 @@ create table if not exists public.activities (
 create table if not exists public.learning_records (
   id uuid primary key default gen_random_uuid(),
   student_id uuid not null references public.students(id) on delete cascade,
-  lesson_id uuid not null references public.lessons(id) on delete cascade,
-  activity_id uuid references public.activities(id) on delete set null,
+  lesson_id text not null,
+  activity_id text,
   category text not null check (category in ('alphabets', 'numbers', 'shapes', 'colours', 'objects', 'daily_life')),
   activity_name text not null,
   score integer not null check (score >= 0 and score <= 100),
@@ -115,6 +115,41 @@ alter table public.lessons enable row level security;
 alter table public.activities enable row level security;
 alter table public.learning_records enable row level security;
 alter table public.rewards enable row level security;
+
+-- Create a trusted public profile as part of Auth signup.
+create or replace function public.handle_new_auth_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  assigned_role text;
+  display_name text;
+begin
+  assigned_role := case
+    when new.raw_app_meta_data ->> 'role' = 'teacher' then 'teacher'
+    when new.raw_app_meta_data ->> 'role' = 'student' then 'student'
+    else 'parent'
+  end;
+  display_name := coalesce(nullif(trim(new.raw_user_meta_data ->> 'name'), ''), split_part(new.email, '@', 1));
+  insert into public.users (id, name, email, role, consent_accepted, consent_updated_at)
+  values (new.id, display_name, lower(new.email), assigned_role,
+    coalesce((new.raw_user_meta_data ->> 'consent_accepted')::boolean, false),
+    nullif(new.raw_user_meta_data ->> 'consent_updated_at', '')::timestamptz)
+  on conflict (id) do update set name = excluded.name, email = excluded.email;
+  if assigned_role = 'student' then
+    insert into public.students (user_id, login_email, name, age_group, learning_level)
+    values (new.id, lower(new.email), display_name, '8-10', 'beginner')
+    on conflict do nothing;
+  end if;
+  return new;
+end;
+$;
+revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+for each row execute procedure public.handle_new_auth_user();
 
 -- Helper function for current user role
 create or replace function public.current_user_role()
