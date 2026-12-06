@@ -196,24 +196,24 @@ export const dataService = {
     }
 
     if (supabase) {
+      if (params.role !== 'parent') return { user: null, error: 'Only parent/caregiver accounts can self-register. Teacher and student accounts must be created by an administrator.' };
+      const normalizedEmail = params.email.trim().toLowerCase();
+      const consentUpdatedAt = new Date().toISOString();
       const { data, error } = await supabase.auth.signUp({
-        email: params.email,
+        email: normalizedEmail,
         password: params.password,
+        options: { data: { name: params.name.trim(), role: 'parent', consent_accepted: true, consent_updated_at: consentUpdatedAt } },
       });
-      if (error || !data.user) {
-        return { user: null, error: error?.message || 'Registration failed.' };
+      if (error || !data.user) return { user: null, error: error?.message || 'Registration failed.' };
+      if (!data.session) return { user: null, error: 'Registration received. Please verify your email, then sign in.' };
+      const { data: profile, error: profileError } = await supabase.from('users')
+        .select('id,name,email,role,consent_accepted,consent_updated_at')
+        .eq('id', data.user.id).single();
+      if (profileError || !profile) {
+        await supabase.auth.signOut();
+        return { user: null, error: 'Your account profile is not ready. Please sign in again or contact the administrator.' };
       }
-      const profile: UserProfile = {
-        id: data.user.id,
-        name: params.name,
-        email: params.email,
-        role: params.role,
-        consent_accepted: true,
-        consent_updated_at: new Date().toISOString(),
-      };
-      await supabase.from('users').insert(profile);
-      writeStorage(STORAGE_KEYS.SESSION_USER, profile);
-      return { user: profile };
+      return { user: profile as UserProfile };
     }
 
     const users = readStorage<Array<UserProfile & { password?: string }>>(STORAGE_KEYS.USERS, DEMO_USERS);
