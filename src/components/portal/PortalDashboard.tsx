@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity as ActivityIcon,
   BarChart3,
@@ -16,11 +16,25 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { dataService } from '../../services/dataService';
+import { supabase } from '../../lib/supabase';
 import { AnalyticsPanel } from './AnalyticsPanel';
 import { LessonManagerPanel } from './LessonManagerPanel';
 import { StudentManagerPanel } from './StudentManagerPanel';
 
 type PortalTab = 'overview' | 'students' | 'analytics' | 'history' | 'lessons';
+
+type AdminAccountStats = {
+  registered_accounts: number;
+  online_accounts: number;
+  students: number;
+  parents: number;
+  teachers: number;
+  admins: number;
+  online_students: number;
+  online_parents: number;
+  online_teachers: number;
+  as_of: string;
+};
 
 export const PortalDashboard: React.FC = () => {
   const {
@@ -41,10 +55,36 @@ export const PortalDashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<PortalTab>('overview');
   const [historyStudentFilter, setHistoryStudentFilter] = useState<string>('all');
   const [showDbInfo, setShowDbInfo] = useState(false);
+  const [adminStats, setAdminStats] = useState<AdminAccountStats | null>(null);
+  const [adminStatsError, setAdminStatsError] = useState('');
 
   const isTeacher = currentUser?.role === 'teacher';
   const isAdmin = currentUser?.role === 'admin';
   const canManageLearning = isTeacher || isAdmin;
+
+  useEffect(() => {
+    if (!isAdmin || !supabase) return;
+    let mounted = true;
+
+    const loadAdminStats = async () => {
+      const { data, error } = await supabase.rpc('get_admin_account_stats');
+      if (!mounted) return;
+      if (error) {
+        setAdminStatsError('Account monitoring is temporarily unavailable.');
+        return;
+      }
+      setAdminStats(data as AdminAccountStats);
+      setAdminStatsError('');
+    };
+
+    void loadAdminStats();
+    const interval = window.setInterval(() => void loadAdminStats(), 30_000);
+    return () => {
+      mounted = false;
+      window.clearInterval(interval);
+    };
+  }, [isAdmin]);
+
 
   // Scoped records for visible students
   const visibleStudentIds = useMemo(() => new Set(students.map((s) => s.id)), [students]);
@@ -232,6 +272,31 @@ export const PortalDashboard: React.FC = () => {
                     <button type="button" onClick={() => setActiveTab('history')} className="rounded-2xl bg-white border border-indigo-200 p-3 text-left hover:border-indigo-500"><span className="block text-sm font-extrabold text-slate-900">Activity audit</span><span className="block text-xs text-slate-600 mt-1">Review completed activities and attempts</span></button>
                     <button type="button" onClick={() => setActiveTab('lessons')} className="rounded-2xl bg-white border border-indigo-200 p-3 text-left hover:border-indigo-500"><span className="block text-sm font-extrabold text-slate-900">Learning content</span><span className="block text-xs text-slate-600 mt-1">Create lessons and enable or pause activities</span></button>
                   </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="rounded-2xl bg-white border border-indigo-200 p-4">
+                      <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Registered accounts</p>
+                      <p className="mt-1 text-3xl font-black text-slate-900">{adminStats?.registered_accounts ?? '—'}</p>
+                      <p className="text-xs text-slate-500 mt-1">Total accounts registered in BrightSteps</p>
+                    </div>
+                    <div className="rounded-2xl bg-white border border-indigo-200 p-4">
+                      <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Online now</p>
+                      <p className="mt-1 text-3xl font-black text-emerald-700">{adminStats?.online_accounts ?? '—'}</p>
+                      <p className="text-xs text-slate-500 mt-1">Seen in the last 5 minutes</p>
+                    </div>
+                  </div>
+                  {adminStats && (
+                    <div className="rounded-2xl bg-white/80 border border-indigo-100 px-4 py-3">
+                      <p className="text-xs font-extrabold uppercase tracking-wide text-slate-600 mb-2">Account overview by role</p>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+                        <div><p className="font-black text-slate-900">{adminStats.students}</p><p className="text-xs text-slate-500">Students · {adminStats.online_students} online</p></div>
+                        <div><p className="font-black text-slate-900">{adminStats.parents}</p><p className="text-xs text-slate-500">Parents · {adminStats.online_parents} online</p></div>
+                        <div><p className="font-black text-slate-900">{adminStats.teachers}</p><p className="text-xs text-slate-500">Teachers · {adminStats.online_teachers} online</p></div>
+                        <div><p className="font-black text-slate-900">{adminStats.admins}</p><p className="text-xs text-slate-500">Administrators</p></div>
+                      </div>
+                    </div>
+                  )}
+                  {adminStatsError && <p role="status" className="text-xs font-semibold text-rose-700">{adminStatsError}</p>}
+                  {adminStats && <p className="text-right text-[11px] text-indigo-800">Account activity refreshes every 30 seconds · Updated {new Date(adminStats.as_of).toLocaleTimeString()}</p>}
                   <p className="text-xs font-semibold text-indigo-950">{supportNeededCount} learner(s) currently have activities marked “needs practice”. Review their records before changing their learning level or assigned modules.</p>
                 </section>
               )}
