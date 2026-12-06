@@ -164,7 +164,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      const user = dataService.getCurrentUser();
+      const user = await dataService.getCurrentUserAsync();
       setCurrentUser(user);
       const [loadedStudents, loadedLessons, loadedActivities] = await Promise.all([
         dataService.getStudents(user),
@@ -210,6 +210,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signInDemo = async (role: UserRole) => {
+    if (dataService.isCloudMode()) {
+      throw new Error('Demo accounts are disabled in cloud mode. Please use a registered account.');
+    }
     const user = await dataService.signInAsDemoRole(role);
     setCurrentUser(user);
     await refreshAll();
