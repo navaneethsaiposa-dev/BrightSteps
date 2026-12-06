@@ -73,6 +73,7 @@ export const ComfortVoicePanel: React.FC = () => {
   const changeLanguage = (value: string) => {
     setLanguage(value); localStorage.setItem('bs_voice_language', value);
     setVoiceURI(''); localStorage.removeItem('bs_voice_uri');
+    audioService.setSpeechVoice('', value);
   };
   const changeVoice = (value: string) => {
     setVoiceURI(value); localStorage.setItem('bs_voice_uri', value);
