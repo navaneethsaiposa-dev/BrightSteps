@@ -287,7 +287,8 @@ export const dataService = {
     ensureSeeded();
     if (supabase) {
       const { data, error } = await supabase.from('students').select('*').order('created_at', { ascending: true });
-      if (!error && data) return data as StudentProfile[];
+      if (error) throw new Error('Cloud student load failed: ' + error.message);
+      return (data || []) as StudentProfile[];
     }
     const all = readStorage<StudentProfile[]>(STORAGE_KEYS.STUDENTS, INITIAL_STUDENTS);
     if (!viewer) {
@@ -470,7 +471,10 @@ export const dataService = {
     ensureSeeded();
     if (supabase) {
       const { data, error } = await supabase.from('lessons').select('*').order('order_index', { ascending: true });
-      if (!error && data && data.length > 0) return data as Lesson[];
+      if (error) throw new Error('Cloud lesson load failed: ' + error.message);
+      const merged = new Map(INITIAL_LESSONS.map((lesson) => [lesson.id, lesson]));
+      for (const lesson of (data || []) as Lesson[]) merged.set(lesson.id, lesson);
+      return [...merged.values()].sort((a, b) => a.order_index - b.order_index);
     }
     return readStorage<Lesson[]>(STORAGE_KEYS.LESSONS, INITIAL_LESSONS);
   },
@@ -516,7 +520,10 @@ export const dataService = {
     ensureSeeded();
     if (supabase) {
       const { data, error } = await supabase.from('activities').select('*');
-      if (!error && data && data.length > 0) return data as Activity[];
+      if (error) throw new Error('Cloud activity load failed: ' + error.message);
+      const merged = new Map(INITIAL_ACTIVITIES.map((activity) => [activity.id, activity]));
+      for (const activity of (data || []) as Activity[]) merged.set(activity.id, activity);
+      return [...merged.values()];
     }
     return readStorage<Activity[]>(STORAGE_KEYS.ACTIVITIES, INITIAL_ACTIVITIES);
   },
