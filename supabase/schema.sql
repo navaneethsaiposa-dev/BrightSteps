@@ -185,35 +185,38 @@ create policy "students_select_scoped" on public.students
     or user_id = (select auth.uid())
   );
 
-create policy "students_insert_teacher" on public.students
-  for insert with check (
-    public.current_user_role() = 'teacher' and teacher_id = auth.uid()
+create policy "students_insert_teacher_or_admin" on public.students
+  for insert to authenticated with check (
+    public.current_user_role() = 'admin'
+    or (public.current_user_role() = 'teacher' and teacher_id = (select auth.uid()))
   );
 
-create policy "students_update_teacher" on public.students
-  for update using (
-    teacher_id = auth.uid()
+create policy "students_update_teacher_or_admin" on public.students
+  for update to authenticated using (
+    public.current_user_role() = 'admin' or teacher_id = (select auth.uid())
+  ) with check (
+    public.current_user_role() = 'admin' or teacher_id = (select auth.uid())
   );
 
-create policy "students_delete_teacher" on public.students
-  for delete using (
-    teacher_id = auth.uid()
+create policy "students_delete_teacher_or_admin" on public.students
+  for delete to authenticated using (
+    public.current_user_role() = 'admin' or teacher_id = (select auth.uid())
   );
 
 -- Lessons & Activities policies: authenticated users can read enabled lessons; teachers can create/edit
 create policy "lessons_select_authenticated" on public.lessons
   for select using (auth.role() = 'authenticated');
 
-create policy "lessons_manage_teacher" on public.lessons
-  for all using (public.current_user_role() = 'teacher')
-  with check (public.current_user_role() = 'teacher');
+create policy "lessons_manage_teacher_or_admin" on public.lessons
+  for all to authenticated using (public.current_user_role() in ('teacher', 'admin'))
+  with check (public.current_user_role() in ('teacher', 'admin'));
 
 create policy "activities_select_authenticated" on public.activities
   for select using (auth.role() = 'authenticated');
 
-create policy "activities_manage_teacher" on public.activities
-  for all using (public.current_user_role() = 'teacher')
-  with check (public.current_user_role() = 'teacher');
+create policy "activities_manage_teacher_or_admin" on public.activities
+  for all to authenticated using (public.current_user_role() in ('teacher', 'admin'))
+  with check (public.current_user_role() in ('teacher', 'admin'));
 
 -- Learning records policies: scoped strictly via student relationship
 create policy "records_select_scoped" on public.learning_records
