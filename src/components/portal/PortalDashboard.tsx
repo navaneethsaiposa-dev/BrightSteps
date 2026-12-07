@@ -21,7 +21,9 @@ import { AnalyticsPanel } from './AnalyticsPanel';
 import { LessonManagerPanel } from './LessonManagerPanel';
 import { StudentManagerPanel } from './StudentManagerPanel';
 
-type PortalTab = 'overview' | 'students' | 'analytics' | 'history' | 'lessons';
+type PortalTab = 'overview' | 'students' | 'analytics' | 'history' | 'lessons' | 'approvals';
+
+type PendingStudentApproval = { id: string; email: string; name: string; created_at: string };
 
 type AdminAccountStats = {
   registered_accounts: number;
@@ -57,6 +59,11 @@ export const PortalDashboard: React.FC = () => {
   const [showDbInfo, setShowDbInfo] = useState(false);
   const [adminStats, setAdminStats] = useState<AdminAccountStats | null>(null);
   const [adminStatsError, setAdminStatsError] = useState('');
+  const [pendingStudents, setPendingStudents] = useState<PendingStudentApproval[]>([]);
+  const [approvalError, setApprovalError] = useState('');
+  const [approvalMessage, setApprovalMessage] = useState('');
+  const [approvalsLoading, setApprovalsLoading] = useState(false);
+  const [approvingStudentId, setApprovingStudentId] = useState<string | null>(null);
 
   const isTeacher = currentUser?.role === 'teacher';
   const isAdmin = currentUser?.role === 'admin';
@@ -85,6 +92,39 @@ export const PortalDashboard: React.FC = () => {
       window.clearInterval(interval);
     };
   }, [isAdmin]);
+
+  const loadPendingStudentApprovals = async () => {
+    if (!supabase || !isAdmin) return;
+    setApprovalsLoading(true);
+    setApprovalError('');
+    const { data, error } = await supabase.rpc('list_pending_student_approvals');
+    if (error) {
+      setApprovalError('Could not load pending student approvals. Please refresh or contact the administrator.');
+      setApprovalsLoading(false);
+      return;
+    }
+    setPendingStudents((data || []) as PendingStudentApproval[]);
+    setApprovalsLoading(false);
+  };
+
+  useEffect(() => {
+    if (isAdmin && supabase) void loadPendingStudentApprovals();
+  }, [isAdmin]);
+
+  const approveStudent = async (student: PendingStudentApproval) => {
+    if (!supabase || !isAdmin) return;
+    setApprovingStudentId(student.id);
+    setApprovalError('');
+    setApprovalMessage('');
+    const { data, error } = await supabase.rpc('approve_student_email', { target_user_id: student.id });
+    if (error || data !== true) {
+      setApprovalError(error?.message || 'This student could not be approved. They may already be confirmed.');
+    } else {
+      setApprovalMessage(`Approved ${student.name} (${student.email}). They can now sign in with their password.`);
+      await loadPendingStudentApprovals();
+    }
+    setApprovingStudentId(null);
+  };
 
   // Scoped records for visible students
   const visibleStudentIds = useMemo(() => new Set(students.map((s) => s.id)), [students]);
@@ -131,6 +171,7 @@ export const PortalDashboard: React.FC = () => {
     { id: 'analytics', label: isAdmin ? 'Performance Oversight' : 'Analytics', icon: <BarChart3 className="w-5 h-5" /> },
     { id: 'history', label: isAdmin ? 'Activity Audit' : 'Activity History', icon: <History className="w-5 h-5" /> },
     { id: 'lessons', label: isAdmin ? 'Content Decisions' : 'Lessons', icon: <BookOpen className="w-5 h-5" /> },
+    ...(isAdmin ? [{ id: 'approvals' as PortalTab, label: 'Student Approvals', icon: <CheckCircle2 className="w-5 h-5" /> }] : []),
   ];
 
   return (
@@ -433,6 +474,47 @@ export const PortalDashboard: React.FC = () => {
                 </table>
               </div>
             </div>
+          )}
+
+          {activeTab === 'approvals' && isAdmin && (
+            <section className="bs-surface bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-extrabold text-slate-900">Student Account Approvals</h2>
+                  <p className="text-sm text-slate-600 mt-1">Review student sign-ups whose email confirmation is still pending. Approval confirms the student email so they can sign in.</p>
+                </div>
+                <button type="button" onClick={() => void loadPendingStudentApprovals()} disabled={approvalsLoading} className="px-4 py-2 rounded-xl border border-slate-300 text-sm font-bold hover:bg-slate-50 disabled:opacity-50">
+                  {approvalsLoading ? 'Refreshing…' : 'Refresh list'}
+                </button>
+              </div>
+              {approvalError && <p role="alert" className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm font-semibold text-rose-800">{approvalError}</p>}
+              {approvalMessage && <p role="status" className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm font-semibold text-emerald-800">{approvalMessage}</p>}
+              {approvalsLoading ? (
+                <p className="text-sm text-slate-600 py-5">Loading pending student accounts…</p>
+              ) : pendingStudents.length === 0 ? (
+                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-5 text-center">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
+                  <p className="font-bold text-slate-900">No pending student approvals</p>
+                  <p className="text-sm text-slate-600 mt-1">New student registrations that need approval will appear here.</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {pendingStudents.map((student) => (
+                    <div key={student.id} className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-extrabold text-slate-900">{student.name}</p>
+                        <p className="text-sm text-slate-700 break-all">{student.email}</p>
+                        <p className="text-xs text-slate-500 mt-1">Registered {new Date(student.created_at).toLocaleString()}</p>
+                      </div>
+                      <button type="button" onClick={() => void approveStudent(student)} disabled={approvingStudentId !== null} className="shrink-0 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold disabled:opacity-50">
+                        {approvingStudentId === student.id ? 'Approving…' : 'Approve student'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <p className="text-xs text-slate-500">Only administrator accounts can view or approve this list. Approving a student marks their registered email as confirmed; approve only accounts you have verified.</p>
+            </section>
           )}
 
           {activeTab === 'lessons' && <LessonManagerPanel isTeacher={canManageLearning} />}
