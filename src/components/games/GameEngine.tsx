@@ -72,6 +72,8 @@ export const GameEngine: React.FC<GameEngineProps> = ({
   const [selectedWrongIds, setSelectedWrongIds] = useState<string[]>([]);
   const [showHint, setShowHint] = useState(false);
   const [isSolved, setIsSolved] = useState(false);
+  const [isSavingResult, setIsSavingResult] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [startTime, setStartTime] = useState(() => Date.now());
   const [adaptiveResult, setAdaptiveResult] = useState<AdaptiveFeedback | null>(null);
   const [earnedRewards, setEarnedRewards] = useState<Reward[]>([]);
@@ -99,6 +101,8 @@ export const GameEngine: React.FC<GameEngineProps> = ({
     setWrongRedoStack([]);
     setShowHint(false);
     setIsSolved(false);
+    setIsSavingResult(false);
+    setSaveError('');
     setStartTime(Date.now());
     setAdaptiveResult(null);
     setEarnedRewards([]);
@@ -128,7 +132,9 @@ export const GameEngine: React.FC<GameEngineProps> = ({
   }, [lesson, allCategoryLessons]);
 
   const finishActivity = async (totalAttempts: number, wrongAttempts: number) => {
-    setIsSolved(true);
+    if (isSavingResult || isSolved) return;
+    setIsSavingResult(true);
+    setSaveError('');
     audioService.playCelebration();
     const elapsedSec = Math.max(3, Math.round((Date.now() - startTime) / 1000));
     const score = Math.max(65, 100 - wrongAttempts * 15);
@@ -148,13 +154,19 @@ export const GameEngine: React.FC<GameEngineProps> = ({
       });
       setAdaptiveResult(res.adaptiveFeedback);
       setEarnedRewards(res.newRewards);
-    } catch {
-      // Safe guard if no student selected
+      setIsSolved(true);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Your result could not be saved. Please try again.';
+      setSaveError(message);
+      setMascotMessage('Your answer was correct, but we could not save your progress. Please try again.');
+      setIsSolved(false);
+    } finally {
+      setIsSavingResult(false);
     }
   };
 
   const handleSelectOption = async (option: ActivityOption) => {
-    if (isSolved) return;
+    if (isSolved || isSavingResult) return;
     const nextAttempts = attempts + 1;
     setAttempts(nextAttempts);
 
@@ -291,7 +303,7 @@ export const GameEngine: React.FC<GameEngineProps> = ({
   }, [gameCanUndo, gameCanRedo, handleGameUndo, handleGameRedo, setActivityUndoRedo]);
 
   const handleCheckSequence = async () => {
-    if (isSolved) return;
+    if (isSolved || isSavingResult) return;
     const nextAttempts = attempts + 1;
     setAttempts(nextAttempts);
     const expectedOrder = Array.isArray(activity.correct_answer)
@@ -314,7 +326,7 @@ export const GameEngine: React.FC<GameEngineProps> = ({
   };
 
   const handleMatchingPairTap = async (side: 'left' | 'right', id: string) => {
-    if (isSolved || matchedKeys.includes(id)) return;
+    if (isSolved || isSavingResult || matchedKeys.includes(id)) return;
     audioService.playTap();
     if (side === 'left') {
       setSelectedLeft(id);
@@ -393,6 +405,19 @@ export const GameEngine: React.FC<GameEngineProps> = ({
               Matching Game
             </button>
           </div>
+        </div>
+      )}
+
+      {saveError && (
+        <div role="alert" className="rounded-2xl border-2 border-rose-300 bg-rose-50 p-4 text-rose-900 space-y-1">
+          <p className="font-extrabold">Progress was not saved</p>
+          <p className="text-sm">{saveError}</p>
+          <p className="text-sm font-semibold">Please try the answer again. Your progress will only be marked complete after it is saved.</p>
+        </div>
+      )}
+      {isSavingResult && (
+        <div role="status" className="rounded-2xl border border-sky-200 bg-sky-50 p-3 text-sky-900 text-sm font-bold">
+          Saving your result…
         </div>
       )}
 
