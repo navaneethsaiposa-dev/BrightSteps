@@ -589,9 +589,12 @@ export const dataService = {
       completed_at: new Date().toISOString(),
     };
     if (supabase) {
+      // Let Postgres generate the UUID primary key. The local "rec-" IDs
+      // are only for local-storage mode and are not valid UUIDs.
+      const { id: _localId, ...cloudRecord } = created;
       const { data, error } = await supabase
         .from('learning_records')
-        .insert(created)
+        .insert(cloudRecord)
         .select()
         .single();
       if (error) throw new Error('Cloud operation failed: ' + error.message);
@@ -632,7 +635,10 @@ export const dataService = {
       earned_at: new Date().toISOString(),
     };
     if (supabase) {
-      const { data, error } = await supabase.from('rewards').insert(created).select().single();
+      // Let Postgres generate the UUID primary key. The local "rew-" IDs
+      // are only for local-storage mode and are not valid UUIDs.
+      const { id: _localId, ...cloudReward } = created;
+      const { data, error } = await supabase.from('rewards').insert(cloudReward).select().single();
       if (error) throw new Error('Cloud operation failed: ' + error.message);
       if (data) return data as Reward;
     }
