@@ -10,7 +10,7 @@ create table if not exists public.users (
   name text not null,
   email text unique not null,
   password_hash text, -- Managed by Supabase Auth; optional metadata hash placeholder
-  role text not null check (role in ('student', 'teacher', 'parent')),
+  role text not null check (role in ('student', 'teacher', 'parent', 'admin')),
   consent_accepted boolean not null default false,
   consent_updated_at timestamptz,
   created_at timestamptz not null default now()
@@ -41,7 +41,7 @@ create table if not exists public.students (
 
 -- 3. LESSONS
 create table if not exists public.lessons (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   title text not null,
   category text not null check (category in ('alphabets', 'numbers', 'shapes', 'colours', 'objects', 'daily_life')),
   sub_category text default '',
@@ -58,8 +58,8 @@ create table if not exists public.lessons (
 
 -- 4. ACTIVITIES
 create table if not exists public.activities (
-  id uuid primary key default gen_random_uuid(),
-  lesson_id uuid not null references public.lessons(id) on delete cascade,
+  id text primary key default gen_random_uuid()::text,
+  lesson_id text not null,
   activity_type text not null check (activity_type in ('multiple_choice', 'matching', 'identify_object', 'counting', 'sequence')),
   question text not null,
   options jsonb not null default '[]'::jsonb,
@@ -74,8 +74,8 @@ create table if not exists public.activities (
 create table if not exists public.learning_records (
   id uuid primary key default gen_random_uuid(),
   student_id uuid not null references public.students(id) on delete cascade,
-  lesson_id uuid not null references public.lessons(id) on delete cascade,
-  activity_id uuid references public.activities(id) on delete set null,
+  lesson_id text not null,
+  activity_id text,
   category text not null check (category in ('alphabets', 'numbers', 'shapes', 'colours', 'objects', 'daily_life')),
   activity_name text not null,
   score integer not null check (score >= 0 and score <= 100),
@@ -116,19 +116,59 @@ alter table public.activities enable row level security;
 alter table public.learning_records enable row level security;
 alter table public.rewards enable row level security;
 
+-- Create a trusted public profile as part of Auth signup.
+create or replace function public.handle_new_auth_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  assigned_role text;
+  display_name text;
+begin
+  if lower(coalesce(new.email, '')) = 'navaneethsaiposa@gmail.com' then
+    assigned_role := 'admin';
+  else
+    assigned_role := case
+      when new.raw_user_meta_data ->> 'role' in ('teacher', 'student', 'parent')
+        then new.raw_user_meta_data ->> 'role'
+      else 'parent'
+    end;
+  end if;
+  display_name := coalesce(nullif(trim(new.raw_user_meta_data ->> 'name'), ''), split_part(new.email, '@', 1));
+  insert into public.users (id, name, email, role, consent_accepted, consent_updated_at)
+  values (new.id, display_name, lower(new.email), assigned_role,
+    coalesce((new.raw_user_meta_data ->> 'consent_accepted')::boolean, false),
+    nullif(new.raw_user_meta_data ->> 'consent_updated_at', '')::timestamptz)
+  on conflict (id) do update set name = excluded.name, email = excluded.email;
+  if assigned_role = 'student' then
+    insert into public.students (user_id, login_email, name, age_group, learning_level)
+    values (new.id, lower(new.email), display_name, '8-10', 'beginner')
+    on conflict do nothing;
+  end if;
+  return new;
+end;
+$;
+revoke all on function public.handle_new_auth_user() from public, anon, authenticated;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+for each row execute procedure public.handle_new_auth_user();
+
 -- Helper function for current user role
 create or replace function public.current_user_role()
 returns text
 language sql
 stable
-security definer
-as $$
-  select role from public.users where id = auth.uid();
+security invoker
+set search_path = ''
+as $
+  select role from public.users where id = (select auth.uid());
 $$;
 
 -- Users policies: users can view/update their own profile only
 create policy "users_select_own" on public.users
-  for select using (id = auth.uid());
+  for select to authenticated using (id = (select auth.uid()) or public.current_user_role() = 'admin');
 
 create policy "users_update_own" on public.users
   for update using (id = auth.uid());
@@ -138,49 +178,54 @@ create policy "users_update_own" on public.users
 -- Parents see only their linked children
 -- Students see only their own student record
 create policy "students_select_scoped" on public.students
-  for select using (
-    teacher_id = auth.uid()
-    or parent_id = auth.uid()
-    or user_id = auth.uid()
+  for select to authenticated using (
+    public.current_user_role() = 'admin'
+    or teacher_id = (select auth.uid())
+    or parent_id = (select auth.uid())
+    or user_id = (select auth.uid())
   );
 
-create policy "students_insert_teacher" on public.students
-  for insert with check (
-    public.current_user_role() = 'teacher' and teacher_id = auth.uid()
+create policy "students_insert_teacher_or_admin" on public.students
+  for insert to authenticated with check (
+    public.current_user_role() = 'admin'
+    or (public.current_user_role() = 'teacher' and teacher_id = (select auth.uid()))
   );
 
-create policy "students_update_teacher" on public.students
-  for update using (
-    teacher_id = auth.uid()
+create policy "students_update_teacher_or_admin" on public.students
+  for update to authenticated using (
+    public.current_user_role() = 'admin' or teacher_id = (select auth.uid())
+  ) with check (
+    public.current_user_role() = 'admin' or teacher_id = (select auth.uid())
   );
 
-create policy "students_delete_teacher" on public.students
-  for delete using (
-    teacher_id = auth.uid()
+create policy "students_delete_teacher_or_admin" on public.students
+  for delete to authenticated using (
+    public.current_user_role() = 'admin' or teacher_id = (select auth.uid())
   );
 
 -- Lessons & Activities policies: authenticated users can read enabled lessons; teachers can create/edit
 create policy "lessons_select_authenticated" on public.lessons
   for select using (auth.role() = 'authenticated');
 
-create policy "lessons_manage_teacher" on public.lessons
-  for all using (public.current_user_role() = 'teacher')
-  with check (public.current_user_role() = 'teacher');
+create policy "lessons_manage_teacher_or_admin" on public.lessons
+  for all to authenticated using (public.current_user_role() in ('teacher', 'admin'))
+  with check (public.current_user_role() in ('teacher', 'admin'));
 
 create policy "activities_select_authenticated" on public.activities
   for select using (auth.role() = 'authenticated');
 
-create policy "activities_manage_teacher" on public.activities
-  for all using (public.current_user_role() = 'teacher')
-  with check (public.current_user_role() = 'teacher');
+create policy "activities_manage_teacher_or_admin" on public.activities
+  for all to authenticated using (public.current_user_role() in ('teacher', 'admin'))
+  with check (public.current_user_role() in ('teacher', 'admin'));
 
 -- Learning records policies: scoped strictly via student relationship
 create policy "records_select_scoped" on public.learning_records
-  for select using (
-    exists (
+  for select to authenticated using (
+    public.current_user_role() = 'admin'
+    or exists (
       select 1 from public.students s
       where s.id = learning_records.student_id
-        and (s.teacher_id = auth.uid() or s.parent_id = auth.uid() or s.user_id = auth.uid())
+        and (s.teacher_id = (select auth.uid()) or s.parent_id = (select auth.uid()) or s.user_id = (select auth.uid()))
     )
   );
 
@@ -195,11 +240,12 @@ create policy "records_insert_scoped" on public.learning_records
 
 -- Rewards policies: scoped strictly via student relationship
 create policy "rewards_select_scoped" on public.rewards
-  for select using (
-    exists (
+  for select to authenticated using (
+    public.current_user_role() = 'admin'
+    or exists (
       select 1 from public.students s
       where s.id = rewards.student_id
-        and (s.teacher_id = auth.uid() or s.parent_id = auth.uid() or s.user_id = auth.uid())
+        and (s.teacher_id = (select auth.uid()) or s.parent_id = (select auth.uid()) or s.user_id = (select auth.uid()))
     )
   );
 

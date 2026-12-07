@@ -8,9 +8,12 @@ import {
   UserCheck,
   Users,
 } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
 import { useApp } from '../../context/AppContext';
 import { dataService } from '../../services/dataService';
 import { UserRole } from '../../types/database';
+
+const googleOAuthEnabled = import.meta.env.VITE_GOOGLE_OAUTH_ENABLED === 'true';
 
 export const PortalAuthScreen: React.FC = () => {
   const { signIn, signInDemo, register, setScreen } = useApp();
@@ -18,10 +21,38 @@ export const PortalAuthScreen: React.FC = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('teacher@brightsteps.edu');
   const [password, setPassword] = useState('brightsteps-demo');
-  const [role, setRole] = useState<UserRole>('teacher');
+  const [role, setRole] = useState<UserRole>('parent');
   const [consentAccepted, setConsentAccepted] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const handleGoogleSignIn = async () => {
+    setError('');
+    try { window.sessionStorage.setItem('brightsteps_requested_role', role); } catch { /* storage may be unavailable */ }
+    if (!supabase) {
+      setError('Google sign-in is unavailable because BrightSteps cloud authentication is not configured.');
+      return;
+    }
+    if (!googleOAuthEnabled) {
+      setError('Google sign-in is not enabled yet. The project administrator must finish the Google OAuth setup in Supabase and enable it in the production deployment.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/?auth=google`,
+          queryParams: { prompt: 'select_account' },
+        },
+      });
+      if (oauthError) setError(oauthError.message);
+    } catch {
+      setError('Could not start Google sign-in. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,14 +107,46 @@ export const PortalAuthScreen: React.FC = () => {
             </div>
             <div>
               <h1 className="text-2xl font-extrabold text-slate-900">
-                Teacher & Parent Portal
+                Welcome to BrightSteps
               </h1>
               <p className="text-sm text-slate-600 font-medium">
-                Secure role-based access •{' '}
+                Simple and secure access for every learner •{' '}
                 {dataService.isCloudMode() ? 'Supabase Cloud Auth' : 'Local Persistent Mode'}
               </p>
             </div>
           </div>
+
+          <section className="space-y-3" aria-labelledby="role-choice-title">
+            <div>
+              <h2 id="role-choice-title" className="text-lg font-extrabold text-slate-900">
+                Who is using BrightSteps?
+              </h2>
+              <p className="text-sm text-slate-600">Choose your role to continue.</p>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                { value: 'student' as UserRole, label: 'Student', detail: 'I want to learn', Icon: UserCheck },
+                { value: 'teacher' as UserRole, label: 'Teacher', detail: 'I teach students', Icon: GraduationCap },
+                { value: 'parent' as UserRole, label: 'Parent', detail: 'I support a learner', Icon: Users },
+              ]).map(({ value, label, detail, Icon }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={role === value}
+                  onClick={() => { setRole(value); setError(''); }}
+                  className={`min-h-28 rounded-2xl border-2 p-3 flex flex-col items-center justify-center gap-2 text-center cursor-pointer transition-colors ${
+                    role === value
+                      ? 'border-sky-600 bg-sky-50 text-sky-900'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-sky-300'
+                  }`}
+                >
+                  <Icon className="w-7 h-7" aria-hidden="true" />
+                  <span className="font-extrabold text-sm">{label}</span>
+                  <span className="text-[11px] leading-tight">{detail}</span>
+                </button>
+              ))}
+            </div>
+          </section>
 
           <div className="flex rounded-2xl bg-slate-100 p-1">
             <button
@@ -111,6 +174,35 @@ export const PortalAuthScreen: React.FC = () => {
               Create Account
             </button>
           </div>
+
+          {mode === 'login' && (
+            <div className="space-y-3">
+              <button
+                type="button"
+                onClick={() => void handleGoogleSignIn()}
+                disabled={busy || !dataService.isCloudMode() || !googleOAuthEnabled}
+                className="w-full touch-target py-4 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-base flex items-center justify-center gap-3 shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <span aria-hidden="true" className="w-7 h-7 rounded-full bg-white text-sky-700 flex items-center justify-center text-lg font-black">G</span>
+                Continue with Google
+              </button>
+              {!googleOAuthEnabled && (
+                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3" role="status">
+                  Google sign-in is the primary option, but the project owner must finish the one-time Google provider setup before it can be activated.
+                </p>
+              )}
+              {role !== 'parent' && (
+                <p className="text-xs text-slate-600 text-center">
+                  Your selected role does not grant permissions by itself. A teacher or student account must already be approved by a BrightSteps administrator.
+                </p>
+              )}
+              <div className="flex items-center gap-3 text-xs font-bold text-slate-400">
+                <span className="h-px flex-1 bg-slate-200" />
+                OR USE EMAIL AND PASSWORD
+                <span className="h-px flex-1 bg-slate-200" />
+              </div>
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'register' && (
@@ -205,6 +297,9 @@ export const PortalAuthScreen: React.FC = () => {
               {busy ? 'Please wait...' : mode === 'login' ? 'Sign In to Portal' : 'Register & Continue'}
             </button>
           </form>
+          {mode === 'login' && (
+            <p className="text-xs text-slate-500 text-center">Google is used only to confirm identity; BrightSteps does not access Gmail messages. Your selected role must match the role assigned to your account.</p>
+          )}
         </div>
 
         {/* Instant Demo Access + Privacy Summary */}

@@ -110,8 +110,25 @@ export const dataService = {
 
   // --- AUTHENTICATION & ROLE-BASED ACCESS ---
   getCurrentUser(): UserProfile | null {
+    if (supabase) return null;
     ensureSeeded();
     return readStorage<UserProfile | null>(STORAGE_KEYS.SESSION_USER, null);
+  },
+
+  async getCurrentUserAsync(): Promise<UserProfile | null> {
+    if (!supabase) return this.getCurrentUser();
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw new Error('Cloud session restore failed: ' + sessionError.message);
+    const authUser = sessionData.session?.user;
+    if (!authUser) {
+      localStorage.removeItem(STORAGE_KEYS.SESSION_USER);
+      return null;
+    }
+    const { data: profile, error } = await supabase.from('users')
+      .select('id,name,email,role,consent_accepted,consent_updated_at')
+      .eq('id', authUser.id).single();
+    if (error || !profile) throw new Error('Your account profile is missing or unavailable.');
+    return profile as UserProfile;
   },
 
   async signIn(email: string, password: string): Promise<{ user: UserProfile | null; error?: string }> {
@@ -121,18 +138,16 @@ export const dataService = {
       if (error || !data.user) {
         return { user: null, error: error?.message || 'Sign in failed.' };
       }
-      const { data: profile } = await supabase
+      const { data: profile, error: profileError } = await supabase
         .from('users')
-        .select('*')
+        .select('id,name,email,role,consent_accepted,consent_updated_at')
         .eq('id', data.user.id)
         .single();
-      const userObj: UserProfile = profile || {
-        id: data.user.id,
-        name: data.user.email?.split('@')[0] || 'User',
-        email: data.user.email || email,
-        role: 'teacher',
-        consent_accepted: true,
-      };
+      if (profileError || !profile) {
+        await supabase.auth.signOut();
+        return { user: null, error: 'Your account profile could not be loaded. Contact the project administrator.' };
+      }
+      const userObj = profile as UserProfile;
       writeStorage(STORAGE_KEYS.SESSION_USER, userObj);
       return { user: userObj };
     }
@@ -179,24 +194,26 @@ export const dataService = {
     }
 
     if (supabase) {
-      const { data, error } = await supabase.auth.signUp({
-        email: params.email,
-        password: params.password,
-      });
-      if (error || !data.user) {
-        return { user: null, error: error?.message || 'Registration failed.' };
+      const normalizedEmail = params.email.trim().toLowerCase();
+      if (!['parent', 'teacher', 'student'].includes(params.role)) {
+        return { user: null, error: 'Administrator accounts are provisioned only for the verified owner email.' };
       }
-      const profile: UserProfile = {
-        id: data.user.id,
-        name: params.name,
-        email: params.email,
-        role: params.role,
-        consent_accepted: true,
-        consent_updated_at: new Date().toISOString(),
-      };
-      await supabase.from('users').insert(profile);
-      writeStorage(STORAGE_KEYS.SESSION_USER, profile);
-      return { user: profile };
+      const consentUpdatedAt = new Date().toISOString();
+      const { data, error } = await supabase.auth.signUp({
+        email: normalizedEmail,
+        password: params.password,
+        options: { data: { name: params.name.trim(), role: params.role, consent_accepted: true, consent_updated_at: consentUpdatedAt } },
+      });
+      if (error || !data.user) return { user: null, error: error?.message || 'Registration failed.' };
+      if (!data.session) return { user: null, error: 'Registration received. Please verify your email, then sign in.' };
+      const { data: profile, error: profileError } = await supabase.from('users')
+        .select('id,name,email,role,consent_accepted,consent_updated_at')
+        .eq('id', data.user.id).single();
+      if (profileError || !profile) {
+        await supabase.auth.signOut();
+        return { user: null, error: 'Your account profile is not ready. Please sign in again or contact the administrator.' };
+      }
+      return { user: profile as UserProfile };
     }
 
     const users = readStorage<Array<UserProfile & { password?: string }>>(STORAGE_KEYS.USERS, DEMO_USERS);
@@ -270,7 +287,8 @@ export const dataService = {
     ensureSeeded();
     if (supabase) {
       const { data, error } = await supabase.from('students').select('*').order('created_at', { ascending: true });
-      if (!error && data) return data as StudentProfile[];
+      if (error) throw new Error('Cloud student load failed: ' + error.message);
+      return (data || []) as StudentProfile[];
     }
     const all = readStorage<StudentProfile[]>(STORAGE_KEYS.STUDENTS, INITIAL_STUDENTS);
     if (!viewer) {
@@ -353,7 +371,8 @@ export const dataService = {
 
     if (supabase) {
       const { data, error } = await supabase.from('students').insert(newStudent).select().single();
-      if (!error && data) return { student: data as StudentProfile };
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return { student: data as StudentProfile };
     }
 
     const all = readStorage<StudentProfile[]>(STORAGE_KEYS.STUDENTS, INITIAL_STUDENTS);
@@ -428,7 +447,8 @@ export const dataService = {
         .eq('id', cleanUpdated.id)
         .select()
         .single();
-      if (!error && data) return data as StudentProfile;
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return data as StudentProfile;
     }
     const all = readStorage<StudentProfile[]>(STORAGE_KEYS.STUDENTS, INITIAL_STUDENTS);
     const next = all.map((s) => (s.id === cleanUpdated.id ? cleanUpdated : s));
@@ -439,7 +459,9 @@ export const dataService = {
   async deleteStudent(studentId: string): Promise<void> {
     ensureSeeded();
     if (supabase) {
-      await supabase.from('students').delete().eq('id', studentId);
+      const { error } = await supabase.from('students').delete().eq('id', studentId);
+      if (error) throw new Error('Could not remove learner profile: ' + error.message);
+      return;
     }
     const all = readStorage<StudentProfile[]>(STORAGE_KEYS.STUDENTS, INITIAL_STUDENTS);
     writeStorage(
@@ -453,7 +475,10 @@ export const dataService = {
     ensureSeeded();
     if (supabase) {
       const { data, error } = await supabase.from('lessons').select('*').order('order_index', { ascending: true });
-      if (!error && data && data.length > 0) return data as Lesson[];
+      if (error) throw new Error('Cloud lesson load failed: ' + error.message);
+      const merged = new Map(INITIAL_LESSONS.map((lesson) => [lesson.id, lesson]));
+      for (const lesson of (data || []) as Lesson[]) merged.set(lesson.id, lesson);
+      return [...merged.values()].sort((a, b) => a.order_index - b.order_index);
     }
     return readStorage<Lesson[]>(STORAGE_KEYS.LESSONS, INITIAL_LESSONS);
   },
@@ -470,7 +495,8 @@ export const dataService = {
     };
     if (supabase) {
       const { data, error } = await supabase.from('lessons').insert(created).select().single();
-      if (!error && data) return data as Lesson;
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return data as Lesson;
     }
     writeStorage(STORAGE_KEYS.LESSONS, [...lessons, created]);
     return created;
@@ -485,7 +511,8 @@ export const dataService = {
         .eq('id', updated.id)
         .select()
         .single();
-      if (!error && data) return data as Lesson;
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return data as Lesson;
     }
     const lessons = readStorage<Lesson[]>(STORAGE_KEYS.LESSONS, INITIAL_LESSONS);
     writeStorage(
@@ -499,7 +526,10 @@ export const dataService = {
     ensureSeeded();
     if (supabase) {
       const { data, error } = await supabase.from('activities').select('*');
-      if (!error && data && data.length > 0) return data as Activity[];
+      if (error) throw new Error('Cloud activity load failed: ' + error.message);
+      const merged = new Map(INITIAL_ACTIVITIES.map((activity) => [activity.id, activity]));
+      for (const activity of (data || []) as Activity[]) merged.set(activity.id, activity);
+      return [...merged.values()];
     }
     return readStorage<Activity[]>(STORAGE_KEYS.ACTIVITIES, INITIAL_ACTIVITIES);
   },
@@ -513,7 +543,8 @@ export const dataService = {
         .eq('id', updated.id)
         .select()
         .single();
-      if (!error && data) return data as Activity;
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return data as Activity;
     }
     const all = readStorage<Activity[]>(STORAGE_KEYS.ACTIVITIES, INITIAL_ACTIVITIES);
     writeStorage(
@@ -535,7 +566,8 @@ export const dataService = {
         query = query.in('student_id', studentIds);
       }
       const { data, error } = await query;
-      if (!error && data) return data as LearningRecord[];
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return data as LearningRecord[];
     }
     const all = readStorage<LearningRecord[]>(STORAGE_KEYS.RECORDS, INITIAL_RECORDS);
     const sorted = [...all].sort(
@@ -557,12 +589,16 @@ export const dataService = {
       completed_at: new Date().toISOString(),
     };
     if (supabase) {
+      // Let Postgres generate the UUID primary key. The local "rec-" IDs
+      // are only for local-storage mode and are not valid UUIDs.
+      const { id: _localId, ...cloudRecord } = created;
       const { data, error } = await supabase
         .from('learning_records')
-        .insert(created)
+        .insert(cloudRecord)
         .select()
         .single();
-      if (!error && data) return data as LearningRecord;
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return data as LearningRecord;
     }
     const all = readStorage<LearningRecord[]>(STORAGE_KEYS.RECORDS, INITIAL_RECORDS);
     writeStorage(STORAGE_KEYS.RECORDS, [created, ...all]);
@@ -578,7 +614,8 @@ export const dataService = {
         query = query.in('student_id', studentIds);
       }
       const { data, error } = await query;
-      if (!error && data) return data as Reward[];
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return data as Reward[];
     }
     const all = readStorage<Reward[]>(STORAGE_KEYS.REWARDS, INITIAL_REWARDS);
     const sorted = [...all].sort(
@@ -598,8 +635,12 @@ export const dataService = {
       earned_at: new Date().toISOString(),
     };
     if (supabase) {
-      const { data, error } = await supabase.from('rewards').insert(created).select().single();
-      if (!error && data) return data as Reward;
+      // Let Postgres generate the UUID primary key. The local "rew-" IDs
+      // are only for local-storage mode and are not valid UUIDs.
+      const { id: _localId, ...cloudReward } = created;
+      const { data, error } = await supabase.from('rewards').insert(cloudReward).select().single();
+      if (error) throw new Error('Cloud operation failed: ' + error.message);
+      if (data) return data as Reward;
     }
     const all = readStorage<Reward[]>(STORAGE_KEYS.REWARDS, INITIAL_REWARDS);
     writeStorage(STORAGE_KEYS.REWARDS, [created, ...all]);
