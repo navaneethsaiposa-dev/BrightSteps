@@ -126,6 +126,24 @@ export const PortalDashboard: React.FC = () => {
     setApprovingStudentId(null);
   };
 
+  // Keep teacher/admin performance views synchronized with student activity.
+  useEffect(() => {
+    if (!supabase) return;
+    const refresh = () => { void refreshAll(); };
+    const channel = supabase
+      .channel('brightsteps-learning-records-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'learning_records' }, refresh)
+      .subscribe();
+    const interval = window.setInterval(refresh, 15000);
+    const onFocus = () => refresh();
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocus);
+      void supabase.removeChannel(channel);
+    };
+  }, [refreshAll]);
+
   // Scoped records for visible students
   const visibleStudentIds = useMemo(() => new Set(students.map((s) => s.id)), [students]);
   const scopedRecords = useMemo(
