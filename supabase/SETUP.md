@@ -1,7 +1,7 @@
 # Turn on real email verification
 
-Do this once. Until it is done, `npm run dev` shows test codes on screen instead of
-emailing them, and a published site keeps registration closed.
+Do this once. The BrightSteps project already has step 1 done and its keys are in the app,
+so only steps 2, 3, 4 and 6 are left. Until then, use `npm run demo` to try the app.
 
 ## 1. Create the database
 1. Create a **new** project at https://supabase.com.
@@ -36,10 +36,9 @@ In **Authentication > Sign In / Providers > Email**:
 - Minimum password length: `8`
 - Password requirements: lowercase, uppercase, digits and symbols
 
-## 5. Add the keys
-Copy `.env.example` to `.env` and fill in the project URL and the **anon / publishable** key
-(never the `service_role` or secret key). Restart `npm run dev`. On your hosting site, add the
-same two values as environment variables and deploy again.
+## 5. Keys
+Already built into `src/lib/supabase.ts`. To use a different project, copy `.env.example` to
+`.env` and fill in its URL and **publishable** key (never a secret or `service_role` key).
 
 ## 6. Create the admin
 1. In the app, register as a teacher with the admin's email and enter the code.

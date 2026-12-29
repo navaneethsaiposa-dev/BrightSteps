@@ -154,12 +154,12 @@ export const FormError: React.FC<{ message: string }> = ({ message }) =>
     </div>
   ) : null;
 
-/** Shown only when no email can be sent (local development without Supabase). */
+/** Shown only when no email can be sent (demo mode). */
 export const TestCodeNotice: React.FC<{ code?: string }> = ({ code }) =>
   code ? (
     <div className="p-3 rounded-xl bg-violet-50 border border-violet-300 text-violet-950 text-sm">
-      <strong>Test mode: no email was sent.</strong> Connect Supabase to send real emails. Your
-      test code is <strong className="font-mono text-base">{code}</strong>
+      <strong>Test mode: no email was sent.</strong> Run the app with npm run
+      dev for real emails. Your test code is <strong className="font-mono text-base">{code}</strong>
     </div>
   ) : null;
 

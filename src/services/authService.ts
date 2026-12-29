@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { DEMO_USERS, INITIAL_STUDENTS } from '../data/seedUsersAndRecords';
-import { supabase } from '../lib/supabase';
+import { supabase, supabaseAnonKey, supabaseUrl } from '../lib/supabase';
 import {
   AuthDoor,
   GuardianDetails,
@@ -15,10 +15,10 @@ import { checkPassword, normalizeEmail, normalizePhone, validateEmail } from './
 /**
  * Accounts and verification.
  *
- * Cloud mode (Supabase keys in .env): Supabase emails real one-time codes, and database
+ * Cloud mode (the default): Supabase emails real one-time codes, and database
  * functions in supabase/schema.sql enforce every rule.
  *
- * Local mode: a browser cannot send email. While developing (`npm run dev`) the code is
+ * Demo mode: a browser cannot send email. While developing (`npm run demo`) the code is
  * returned as `testCode` so the flow can be tried. In a production build without Supabase,
  * registration is switched off so that no unverified email can be accepted.
  */
@@ -210,11 +210,9 @@ async function cloudProfile(client: SupabaseClient): Promise<UserProfile | null>
 /** Separate short-lived client, so the parent's sign-in never replaces the student's. */
 let guardianClient: SupabaseClient | null = null;
 function getGuardianClient(): SupabaseClient {
-  guardianClient ??= createClient(
-    import.meta.env.VITE_SUPABASE_URL as string,
-    import.meta.env.VITE_SUPABASE_ANON_KEY as string,
-    { auth: { persistSession: false, autoRefreshToken: false, storageKey: 'bs-guardian' } }
-  );
+  guardianClient ??= createClient(supabaseUrl, supabaseAnonKey, {
+    auth: { persistSession: false, autoRefreshToken: false, storageKey: 'bs-guardian' },
+  });
   return guardianClient;
 }
 

@@ -30,7 +30,6 @@ An inclusive, self-paced, cross-platform Progressive Web Application (PWA) desig
 
 ## Email verification and Supabase
 
-Real verification emails need Supabase: follow [supabase/SETUP.md](supabase/SETUP.md).
-
-Without it, the app uses a database in your browser with demo accounts (use the demo buttons).
-`npm run dev` shows test codes on screen, and production builds keep registration closed.
+- `npm run dev` uses the live BrightSteps Supabase project and sends real codes by email.
+  The email sender must be set up first: [supabase/SETUP.md](supabase/SETUP.md), steps 2 to 4.
+- `npm run demo` uses a database in your browser with demo accounts and on-screen test codes.

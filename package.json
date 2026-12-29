@@ -6,6 +6,7 @@
   "description": "BrightSteps (25SCP06) - Interactive Computer-Based Learning Tool for Students with Intellectual Disabilities",
   "scripts": {
     "dev": "vite",
+    "demo": "vite --mode demo",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run"
