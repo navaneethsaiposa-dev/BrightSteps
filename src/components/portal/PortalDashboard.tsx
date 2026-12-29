@@ -12,15 +12,17 @@ import {
   RotateCcw,
   Shield,
   Undo2,
+  UserCog,
   Users,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { dataService } from '../../services/dataService';
+import { AccountsPanel } from './AccountsPanel';
 import { AnalyticsPanel } from './AnalyticsPanel';
 import { LessonManagerPanel } from './LessonManagerPanel';
 import { StudentManagerPanel } from './StudentManagerPanel';
 
-type PortalTab = 'overview' | 'students' | 'analytics' | 'history' | 'lessons';
+type PortalTab = 'overview' | 'students' | 'analytics' | 'history' | 'lessons' | 'accounts';
 
 export const PortalDashboard: React.FC = () => {
   const {
@@ -29,7 +31,6 @@ export const PortalDashboard: React.FC = () => {
     records,
     rewards,
     signOut,
-    refreshAll,
     canUndo,
     canRedo,
     undoLabel,
@@ -38,11 +39,13 @@ export const PortalDashboard: React.FC = () => {
     undo,
     redo,
   } = useApp();
-  const [activeTab, setActiveTab] = useState<PortalTab>('overview');
+  const [activeTab, setActiveTab] = useState<PortalTab>(currentUser?.role === 'admin' ? 'accounts' : 'overview');
   const [historyStudentFilter, setHistoryStudentFilter] = useState<string>('all');
   const [showDbInfo, setShowDbInfo] = useState(false);
 
-  const isTeacher = currentUser?.role === 'teacher';
+  const isAdmin = currentUser?.role === 'admin';
+  // Admins can do everything a teacher can
+  const isTeacher = isAdmin || currentUser?.role === 'teacher';
 
   // Scoped records for visible students
   const visibleStudentIds = useMemo(() => new Set(students.map((s) => s.id)), [students]);
@@ -83,6 +86,9 @@ export const PortalDashboard: React.FC = () => {
 
   const navItems: Array<{ id: PortalTab; label: string; icon: React.ReactNode }> = [
     { id: 'overview', label: 'Overview', icon: <LayoutDashboard className="w-5 h-5" /> },
+    ...(isAdmin
+      ? [{ id: 'accounts' as const, label: 'Accounts', icon: <UserCog className="w-5 h-5" /> }]
+      : []),
     { id: 'students', label: isTeacher ? 'Students' : 'My Child', icon: <Users className="w-5 h-5" /> },
     { id: 'analytics', label: 'Analytics', icon: <BarChart3 className="w-5 h-5" /> },
     { id: 'history', label: 'Activity History', icon: <History className="w-5 h-5" /> },
@@ -191,16 +197,18 @@ export const PortalDashboard: React.FC = () => {
                     ? 'Supabase PostgreSQL + RLS Active'
                     : 'Local Persistent Browser DB (Ready for Supabase .env)'}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    dataService.resetDemoData();
-                    refreshAll();
-                  }}
-                  className="px-3 py-1 rounded-lg bg-white border border-sky-300 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" /> Reset Demo Data
-                </button>
+                {!dataService.isCloudMode() && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      dataService.resetDemoData();
+                      await signOut();
+                    }}
+                    className="px-3 py-1 rounded-lg bg-white border border-sky-300 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Reset Demo Data
+                  </button>
+                )}
               </div>
               <p className="text-xs">
                 PostgreSQL tables, foreign keys, storage bucket, and Row Level Security policies are defined in{' '}
@@ -282,6 +290,8 @@ export const PortalDashboard: React.FC = () => {
               </div>
             </div>
           )}
+
+          {activeTab === 'accounts' && isAdmin && <AccountsPanel />}
 
           {activeTab === 'students' && (
             <StudentManagerPanel isTeacher={isTeacher} records={scopedRecords} />

@@ -6,7 +6,7 @@ import { MascotBanner } from '../common/MascotBanner';
 import { VisualIllustration } from '../common/VisualIllustration';
 
 export const StudentSelectScreen: React.FC = () => {
-  const { students, rewards, selectActiveStudent, setScreen } = useApp();
+  const { students, rewards, selectActiveStudent, setScreen, openAuth } = useApp();
   const { speak } = useAccessibility();
 
   return (
@@ -64,16 +64,22 @@ export const StudentSelectScreen: React.FC = () => {
         })}
       </div>
 
+      {students.length === 0 && (
+        <p className="text-center text-lg font-extrabold text-slate-700">
+          No learner cards here yet. Please sign in first.
+        </p>
+      )}
+
       <div className="text-center space-y-2">
         <p className="text-xs sm:text-sm font-semibold text-slate-500">
           Teachers can add or manage learner profiles anytime inside the Teacher / Parent Portal.
         </p>
         <button
           type="button"
-          onClick={() => setScreen('portal_auth')}
+          onClick={() => openAuth('family')}
           className="text-sm font-extrabold text-sky-700 hover:underline cursor-pointer"
         >
-          Sign in with a personal Student / Teacher / Parent email
+          Sign in or register with your own email
         </button>
       </div>
     </div>

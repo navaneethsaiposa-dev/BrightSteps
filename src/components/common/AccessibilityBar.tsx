@@ -32,6 +32,8 @@ export const AccessibilityBar: React.FC = () => {
     setScreen,
     activeStudent,
     currentUser,
+    openAuth,
+    signOut,
     isOffline,
     canUndo,
     canRedo,
@@ -167,18 +169,21 @@ export const AccessibilityBar: React.FC = () => {
             {!isPortal ? (
               <button
                 type="button"
-                onClick={() =>
-                  setScreen(
-                    currentUser && (currentUser.role === 'teacher' || currentUser.role === 'parent')
-                      ? 'portal_dashboard'
-                      : 'portal_auth'
-                  )
-                }
+                onClick={() => {
+                  if (currentUser?.role === 'student') signOut();
+                  else if (currentUser) setScreen('portal_dashboard');
+                  else openAuth('family');
+                }}
                 className="touch-target px-3 py-2 rounded-2xl border-2 border-slate-300 hover:bg-slate-100 text-slate-800 font-bold text-sm flex items-center gap-1.5 cursor-pointer"
-                aria-label="Open Teacher and Parent Portal"
               >
                 <GraduationCap className="w-5 h-5" aria-hidden="true" />
-                <span className="hidden sm:inline">Teacher / Parent</span>
+                <span className="sr-only sm:not-sr-only">
+                  {currentUser?.role === 'student'
+                    ? 'Sign Out'
+                    : currentUser
+                      ? 'My Portal'
+                      : 'Sign In / Register'}
+                </span>
               </button>
             ) : (
               <button

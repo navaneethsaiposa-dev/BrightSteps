@@ -8,7 +8,8 @@ An inclusive, self-paced, cross-platform Progressive Web Application (PWA) desig
 - **Reusable Game Engine**: Multiple-Choice, Matching, Identify the Object, Counting (with adaptive simple addition), and Daily-Life Sequence ordering games with unlimited attempts and positive encouragement.
 - **Adaptive Difficulty Engine**: Automatically adjusts between Beginner, Intermediate, and Advanced based on consecutive performance while allowing manual teacher overrides.
 - **Audio & Accessibility**: Web Speech API narration (with text caption fallback), gentle Web Audio chimes, Repeat Audio, Mute/Unmute, Font Size scaling, Calm/Warm/High-Contrast themes, and Reduced Motion mode.
-- **Teacher & Parent Portal**: Secure role-based login, Student Management, Lesson & Activity Management, real-time Recharts Analytics across learning domains, and Activity History.
+- **Verified Accounts**: Separate Student & Parent and Admin & Teacher logins. Emails are confirmed with a code, parents confirm each student, admins approve teachers, and weak passwords are refused.
+- **Teacher & Parent Portal**: Role-based access, Student Management, Lesson & Activity Management, real-time Recharts Analytics across learning domains, and Activity History.
 - **PWA & Cross-Platform**: Web App Manifest, Service Worker offline caching, and responsive layouts from 360px mobile to 1920px desktop.
 
 ## Getting Started
@@ -27,10 +28,9 @@ An inclusive, self-paced, cross-platform Progressive Web Application (PWA) desig
    npm run build
    ```
 
-## Connecting Supabase (Optional Cloud Mode)
+## Email verification and Supabase
 
-Out of the box, BrightSteps runs with a persistent local browser database seeded with sample demonstration accounts (`teacher@brightsteps.edu`, `parent@brightsteps.edu`, `student@brightsteps.edu`).
+Real verification emails need Supabase: follow [supabase/SETUP.md](supabase/SETUP.md).
 
-To connect a live Supabase PostgreSQL backend:
-1. Run `supabase/schema.sql` in your Supabase SQL Editor.
-2. Copy `.env.example` to `.env` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+Without it, the app uses a database in your browser with demo accounts (use the demo buttons).
+`npm run dev` shows test codes on screen, and production builds keep registration closed.

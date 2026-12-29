@@ -8,6 +8,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { validateEmail } from '../../services/validation';
 import { MODULE_METADATA } from '../../data/seedLessons';
 import {
   AgeGroup,
@@ -52,7 +53,6 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
   const [supportNotes, setSupportNotes] = useState('');
   const [caregiverContact, setCaregiverContact] = useState('');
   const [loginEmail, setLoginEmail] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
   const [formError, setFormError] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [preferred, setPreferred] = useState<ModuleCategory[]>(['alphabets', 'numbers']);
@@ -68,7 +68,6 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
     setSupportNotes('');
     setCaregiverContact('');
     setLoginEmail('');
-    setLoginPassword('');
     setFormError('');
     setPreferred(['alphabets', 'numbers']);
     setAssigned(ALL_MODULES);
@@ -85,7 +84,6 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
     setSupportNotes(s.support_notes);
     setCaregiverContact(s.caregiver_contact || '');
     setLoginEmail(s.login_email || '');
-    setLoginPassword('');
     setFormError('');
     setPreferred(s.preferred_activities);
     setAssigned(s.assigned_modules);
@@ -103,9 +101,13 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
     if (!name.trim()) return;
 
     const trimmedLoginEmail = loginEmail.trim().toLowerCase();
-    if (trimmedLoginEmail && !editingStudent?.user_id && loginPassword.length < 4) {
-      setFormError('Please enter a Student Password / PIN of at least 4 characters.');
-      return;
+    const emails = editingStudent?.user_id ? [] : [trimmedLoginEmail, caregiverContact.trim()];
+    for (const email of emails.filter(Boolean)) {
+      const emailError = await validateEmail(email);
+      if (emailError) {
+        setFormError(`${email}: ${emailError}`);
+        return;
+      }
     }
 
     if (editingStudent) {
@@ -121,10 +123,8 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
           preferred_activities: preferred,
           assigned_modules: assigned.length > 0 ? assigned : ALL_MODULES,
           adaptive_enabled: adaptiveEnabled,
-        },
-        trimmedLoginEmail && !editingStudent.user_id
-          ? { loginEmail: trimmedLoginEmail, loginPassword }
-          : undefined
+          login_email: trimmedLoginEmail,
+        }
       );
       setStatusMessage(`Updated profile for "${name.trim()}".`);
     } else {
@@ -139,12 +139,12 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
           preferred_activities: preferred,
           assigned_modules: assigned.length > 0 ? assigned : ALL_MODULES,
           adaptive_enabled: adaptiveEnabled,
-          teacher_id: currentUser?.id || 'teacher-1',
+          login_email: trimmedLoginEmail,
+          teacher_id: currentUser?.role === 'teacher' ? currentUser.id : null,
           parent_id: null,
           user_id: null,
           is_demo: false,
-        },
-        trimmedLoginEmail ? { loginEmail: trimmedLoginEmail, loginPassword } : undefined
+        }
       );
       if (res.error) {
         setFormError(res.error);
@@ -152,7 +152,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
       }
       setStatusMessage(
         trimmedLoginEmail
-          ? `Created "${name.trim()}" with Student Login (${trimmedLoginEmail}).`
+          ? `Created "${name.trim()}". Ask them to register with ${trimmedLoginEmail} to link their login.`
           : `Created "${name.trim()}" — ready in the Student Profile Picker!`
       );
     }
@@ -272,11 +272,12 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
                 Parent / Caregiver Contact (Email)
               </label>
               <input
-                type="text"
+                type="email"
                 value={caregiverContact}
+                disabled={Boolean(editingStudent?.user_id)}
                 onChange={(e) => setCaregiverContact(e.target.value)}
-                placeholder="parent@brightsteps.edu"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"
+                placeholder="parent@gmail.com"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 disabled:bg-slate-100"
               />
             </div>
 
@@ -302,26 +303,16 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
                 value={loginEmail}
                 disabled={Boolean(editingStudent?.user_id)}
                 onChange={(e) => setLoginEmail(e.target.value)}
-                placeholder="e.g., kabir@brightsteps.edu"
+                placeholder="e.g., kabir@gmail.com"
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 disabled:bg-slate-100"
               />
             </div>
-
-            {!editingStudent?.user_id && (
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  Student Password / PIN (min 4 chars)
-                </label>
-                <input
-                  type="password"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  placeholder="Optional if using profile picker"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300"
-                />
-              </div>
-            )}
           </div>
+
+          <p className="text-xs font-semibold text-slate-600">
+            Students choose their own password. When a student registers with this email and their
+            parent confirms, the login is linked to this profile automatically.
+          </p>
 
           {formError && (
             <div
@@ -455,6 +446,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
                     {s.login_email && (
                       <p className="text-xs text-sky-700 font-semibold mt-0.5">
                         Student Login: {s.login_email}
+                        {s.user_id ? ' (verified)' : ' (not registered yet)'}
                       </p>
                     )}
                   </div>
@@ -470,7 +462,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
                     >
                       <Edit3 className="w-4 h-4" />
                     </button>
-                    {!s.is_demo && (
+                    {!s.is_demo && !s.user_id && (
                       <button
                         type="button"
                         onClick={() => deleteStudentProfile(s.id)}

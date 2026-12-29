@@ -4,6 +4,7 @@ import {
   GraduationCap,
   SlidersHorizontal,
   Sparkles,
+  Users,
   Volume2,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -25,7 +26,7 @@ const CATEGORY_VISUALS: Record<ModuleCategory, string> = {
 
 export const WelcomeScreen: React.FC = () => {
   const { speak, setSettingsOpen } = useAccessibility();
-  const { setScreen } = useApp();
+  const { setScreen, openAuth } = useApp();
 
   const introAudio =
     'Welcome to BrightSteps! Let us learn together. Tap Start Learning to pick your profile and explore letters, numbers, shapes, colours, objects, and daily life skills.';
@@ -121,14 +122,24 @@ export const WelcomeScreen: React.FC = () => {
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-2xl font-black text-slate-900">What We Will Learn</h2>
-          <button
-            type="button"
-            onClick={() => setScreen('portal_auth')}
-            className="touch-target px-4 py-2.5 rounded-2xl bg-white border-2 border-slate-300 hover:bg-slate-50 font-extrabold text-sm flex items-center gap-2 cursor-pointer"
-          >
-            <GraduationCap className="w-5 h-5 text-sky-700" />
-            Teacher & Parent Login
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => openAuth('family')}
+              className="touch-target px-4 py-2.5 rounded-2xl bg-white border-2 border-slate-300 hover:bg-slate-50 font-extrabold text-sm flex items-center gap-2 cursor-pointer"
+            >
+              <Users className="w-5 h-5 text-emerald-700" />
+              Student & Parent Login
+            </button>
+            <button
+              type="button"
+              onClick={() => openAuth('staff')}
+              className="touch-target px-4 py-2.5 rounded-2xl bg-white border-2 border-slate-300 hover:bg-slate-50 font-extrabold text-sm flex items-center gap-2 cursor-pointer"
+            >
+              <GraduationCap className="w-5 h-5 text-sky-700" />
+              Admin & Teacher Login
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">

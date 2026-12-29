@@ -16,10 +16,9 @@ import {
   Reward,
   StudentProfile,
   UserProfile,
-  UserRole,
 } from '../types/database';
 
-const STORAGE_KEYS = {
+export const STORAGE_KEYS = {
   USERS: 'bs_users_v1',
   STUDENTS: 'bs_students_v1',
   LESSONS: 'bs_lessons_v1',
@@ -31,7 +30,7 @@ const STORAGE_KEYS = {
   ACCESSIBILITY: 'bs_accessibility_v1',
 };
 
-function readStorage<T>(key: string, fallback: T): T {
+export function readStorage<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return fallback;
@@ -41,7 +40,7 @@ function readStorage<T>(key: string, fallback: T): T {
   }
 }
 
-function writeStorage<T>(key: string, value: T): void {
+export function writeStorage<T>(key: string, value: T): void {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
@@ -49,9 +48,14 @@ function writeStorage<T>(key: string, value: T): void {
   }
 }
 
-function ensureSeeded(): void {
+export function ensureSeeded(): void {
   if (!localStorage.getItem(STORAGE_KEYS.USERS)) {
     writeStorage(STORAGE_KEYS.USERS, DEMO_USERS);
+  } else {
+    // Browsers seeded by an older version may be missing newer demo accounts
+    const users = readStorage<UserProfile[]>(STORAGE_KEYS.USERS, DEMO_USERS);
+    const missing = DEMO_USERS.filter((d) => !users.some((u) => u.id === d.id));
+    if (missing.length > 0) writeStorage(STORAGE_KEYS.USERS, [...missing, ...users]);
   }
   if (!localStorage.getItem(STORAGE_KEYS.STUDENTS)) {
     writeStorage(STORAGE_KEYS.STUDENTS, INITIAL_STUDENTS);
@@ -108,173 +112,23 @@ export const dataService = {
     }
   },
 
-  // --- AUTHENTICATION & ROLE-BASED ACCESS ---
-  getCurrentUser(): UserProfile | null {
-    ensureSeeded();
-    return readStorage<UserProfile | null>(STORAGE_KEYS.SESSION_USER, null);
-  },
-
-  async signIn(email: string, password: string): Promise<{ user: UserProfile | null; error?: string }> {
-    ensureSeeded();
-    if (supabase) {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error || !data.user) {
-        return { user: null, error: error?.message || 'Sign in failed.' };
-      }
-      const { data: profile } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', data.user.id)
-        .single();
-      const userObj: UserProfile = profile || {
-        id: data.user.id,
-        name: data.user.email?.split('@')[0] || 'User',
-        email: data.user.email || email,
-        role: 'teacher',
-        consent_accepted: true,
-      };
-      writeStorage(STORAGE_KEYS.SESSION_USER, userObj);
-      return { user: userObj };
-    }
-
-    // Local persistent mode: match demo accounts or newly registered accounts
-    const users = readStorage<Array<UserProfile & { password?: string }>>(STORAGE_KEYS.USERS, DEMO_USERS);
-    const match = users.find((u) => u.email.toLowerCase() === email.trim().toLowerCase());
-    if (!match) {
-      return { user: null, error: 'Account not found. Try a Demo Sign-In button or register a new account.' };
-    }
-    if (match.password && match.password !== password) {
-      return { user: null, error: 'Incorrect password.' };
-    }
-    const cleanUser: UserProfile = {
-      id: match.id,
-      name: match.name,
-      email: match.email,
-      role: match.role,
-      consent_accepted: match.consent_accepted,
-      consent_updated_at: match.consent_updated_at,
-    };
-    writeStorage(STORAGE_KEYS.SESSION_USER, cleanUser);
-    return { user: cleanUser };
-  },
-
-  async signInAsDemoRole(role: UserRole): Promise<UserProfile> {
-    ensureSeeded();
-    const users = readStorage<UserProfile[]>(STORAGE_KEYS.USERS, DEMO_USERS);
-    const demo = users.find((u) => u.role === role) || DEMO_USERS[0];
-    writeStorage(STORAGE_KEYS.SESSION_USER, demo);
-    return demo;
-  },
-
-  async registerUser(params: {
-    name: string;
-    email: string;
-    password: string;
-    role: UserRole;
-    consentAccepted: boolean;
-  }): Promise<{ user: UserProfile | null; error?: string }> {
-    ensureSeeded();
-    if (!params.consentAccepted) {
-      return { user: null, error: 'Please accept the learner privacy and consent policy.' };
-    }
-
-    if (supabase) {
-      const { data, error } = await supabase.auth.signUp({
-        email: params.email,
-        password: params.password,
-      });
-      if (error || !data.user) {
-        return { user: null, error: error?.message || 'Registration failed.' };
-      }
-      const profile: UserProfile = {
-        id: data.user.id,
-        name: params.name,
-        email: params.email,
-        role: params.role,
-        consent_accepted: true,
-        consent_updated_at: new Date().toISOString(),
-      };
-      await supabase.from('users').insert(profile);
-      writeStorage(STORAGE_KEYS.SESSION_USER, profile);
-      return { user: profile };
-    }
-
-    const users = readStorage<Array<UserProfile & { password?: string }>>(STORAGE_KEYS.USERS, DEMO_USERS);
-    if (users.some((u) => u.email.toLowerCase() === params.email.trim().toLowerCase())) {
-      return { user: null, error: 'An account with this email already exists.' };
-    }
-    const newUser: UserProfile & { password?: string } = {
-      id: `${params.role}-${Date.now()}`,
-      name: params.name.trim(),
-      email: params.email.trim().toLowerCase(),
-      password: params.password,
-      role: params.role,
-      consent_accepted: true,
-      consent_updated_at: new Date().toISOString(),
-    };
-    writeStorage(STORAGE_KEYS.USERS, [...users, newUser]);
-    if (params.role === 'student') {
-      const existingStudents = readStorage<StudentProfile[]>(
-        STORAGE_KEYS.STUDENTS,
-        INITIAL_STUDENTS
-      );
-      const alreadyLinked = existingStudents.some(
-        (s) => s.login_email?.toLowerCase() === newUser.email
-      );
-      if (!alreadyLinked) {
-        const autoProfile: StudentProfile = {
-          id: `stu-${Date.now()}`,
-          user_id: newUser.id,
-          login_email: newUser.email,
-          name: newUser.name,
-          avatar: 'owl',
-          age_group: '8-10',
-          learning_level: 'beginner',
-          support_notes: '',
-          preferred_activities: ['alphabets', 'numbers'],
-          assigned_modules: ['alphabets', 'numbers', 'shapes', 'colours', 'objects', 'daily_life'],
-          adaptive_enabled: true,
-          consecutive_correct: 0,
-          consecutive_incorrect: 0,
-          streak_days: 1,
-          teacher_id: 'teacher-1',
-          parent_id: null,
-          caregiver_contact: '',
-          is_demo: false,
-          created_at: new Date().toISOString(),
-        };
-        writeStorage(STORAGE_KEYS.STUDENTS, [...existingStudents, autoProfile]);
-      }
-    }
-    const cleanUser: UserProfile = {
-      id: newUser.id,
-      name: newUser.name,
-      email: newUser.email,
-      role: newUser.role,
-      consent_accepted: true,
-      consent_updated_at: newUser.consent_updated_at,
-    };
-    writeStorage(STORAGE_KEYS.SESSION_USER, cleanUser);
-    return { user: cleanUser };
-  },
-
-  async signOut(): Promise<void> {
-    if (supabase) {
-      await supabase.auth.signOut();
-    }
-    localStorage.removeItem(STORAGE_KEYS.SESSION_USER);
-  },
-
   // --- STUDENTS (with Role-Based Access Control) ---
   async getStudents(viewer?: UserProfile | null): Promise<StudentProfile[]> {
     ensureSeeded();
     if (supabase) {
-      const { data, error } = await supabase.from('students').select('*').order('created_at', { ascending: true });
-      if (!error && data) return data as StudentProfile[];
+      // Row Level Security decides which rows this account may see
+      const { data } = await supabase
+        .from('students')
+        .select('*')
+        .order('created_at', { ascending: true });
+      return (data || []) as StudentProfile[];
     }
     const all = readStorage<StudentProfile[]>(STORAGE_KEYS.STUDENTS, INITIAL_STUDENTS);
     if (!viewer) {
-      // Student profile picker shows all classroom profiles on this device
+      // The picker shows shared classroom profiles; students with their own login must sign in
+      return all.filter((s) => s.is_demo || !s.user_id);
+    }
+    if (viewer.role === 'admin') {
       return all;
     }
     if (viewer.role === 'teacher') {
@@ -296,55 +150,33 @@ export const dataService = {
     return all.filter((s) => s.user_id === viewer.id);
   },
 
+  /** Finds the registered parent whose email matches (local mode only; the database does this in the cloud). */
+  findParentId(caregiverEmail: string): string | null {
+    if (!caregiverEmail) return null;
+    const users = readStorage<UserProfile[]>(STORAGE_KEYS.USERS, DEMO_USERS);
+    return (
+      users.find((u) => u.role === 'parent' && u.email.trim().toLowerCase() === caregiverEmail)
+        ?.id || null
+    );
+  },
+
+  /**
+   * Teachers add a learner profile. If they enter the student's email, the profile is
+   * linked when that student registers and their parent confirms by email.
+   */
   async createStudent(
-    input: Omit<StudentProfile, 'id' | 'created_at' | 'consecutive_correct' | 'consecutive_incorrect' | 'streak_days'>,
-    credentials?: { loginEmail?: string; loginPassword?: string }
+    input: Omit<
+      StudentProfile,
+      'id' | 'created_at' | 'consecutive_correct' | 'consecutive_incorrect' | 'streak_days'
+    >
   ): Promise<{ student?: StudentProfile; error?: string }> {
     ensureSeeded();
-    const normalizedCaregiver = (input.caregiver_contact || '').trim().toLowerCase();
-    const users = readStorage<Array<UserProfile & { password?: string }>>(
-      STORAGE_KEYS.USERS,
-      DEMO_USERS
-    );
-
-    // Link matching parent if registered
-    const matchingParent = normalizedCaregiver
-      ? users.find(
-          (u) => u.role === 'parent' && u.email.trim().toLowerCase() === normalizedCaregiver
-        )
-      : undefined;
-
-    let linkedUserId: string | null = input.user_id || null;
-    const loginEmail = credentials?.loginEmail?.trim().toLowerCase() || '';
-    const loginPassword = credentials?.loginPassword || '';
-
-    if (loginEmail) {
-      if (loginPassword.length < 4) {
-        return { error: 'Student login password/PIN must be at least 4 characters.' };
-      }
-      if (users.some((u) => u.email.trim().toLowerCase() === loginEmail)) {
-        return { error: `A user account with email "${loginEmail}" already exists.` };
-      }
-      const newStudentUser: UserProfile & { password?: string } = {
-        id: `student-user-${Date.now()}`,
-        name: input.name.trim(),
-        email: loginEmail,
-        password: loginPassword,
-        role: 'student',
-        consent_accepted: true,
-        consent_updated_at: new Date().toISOString(),
-      };
-      writeStorage(STORAGE_KEYS.USERS, [...users, newStudentUser]);
-      linkedUserId = newStudentUser.id;
-    }
-
+    const caregiver = (input.caregiver_contact || '').trim().toLowerCase();
     const newStudent: StudentProfile = {
       ...input,
-      user_id: linkedUserId,
-      login_email: loginEmail || input.login_email,
-      parent_id: input.parent_id || matchingParent?.id || null,
-      caregiver_contact: normalizedCaregiver,
-      id: `stu-${Date.now()}`,
+      login_email: (input.login_email || '').trim().toLowerCase(),
+      caregiver_contact: caregiver,
+      id: `stu-${crypto.randomUUID()}`,
       consecutive_correct: 0,
       consecutive_incorrect: 0,
       streak_days: 1,
@@ -353,9 +185,11 @@ export const dataService = {
 
     if (supabase) {
       const { data, error } = await supabase.from('students').insert(newStudent).select().single();
-      if (!error && data) return { student: data as StudentProfile };
+      if (error || !data) return { error: error?.message || 'Could not save the student.' };
+      return { student: data as StudentProfile };
     }
 
+    newStudent.parent_id = input.parent_id || this.findParentId(caregiver);
     const all = readStorage<StudentProfile[]>(STORAGE_KEYS.STUDENTS, INITIAL_STUDENTS);
     writeStorage(STORAGE_KEYS.STUDENTS, [...all, newStudent]);
     return { student: newStudent };
@@ -375,50 +209,13 @@ export const dataService = {
     return student;
   },
 
-  async updateStudent(
-    updated: StudentProfile,
-    credentials?: { loginEmail?: string; loginPassword?: string }
-  ): Promise<StudentProfile> {
+  async updateStudent(updated: StudentProfile): Promise<StudentProfile> {
     ensureSeeded();
-    const normalizedCaregiver = (updated.caregiver_contact || '').trim().toLowerCase();
-    const users = readStorage<Array<UserProfile & { password?: string }>>(
-      STORAGE_KEYS.USERS,
-      DEMO_USERS
-    );
-    const matchingParent = normalizedCaregiver
-      ? users.find(
-          (u) => u.role === 'parent' && u.email.trim().toLowerCase() === normalizedCaregiver
-        )
-      : undefined;
-
-    let linkedUserId = updated.user_id || null;
-    let loginEmail = updated.login_email;
-    const requestedEmail = credentials?.loginEmail?.trim().toLowerCase() || '';
-    const requestedPassword = credentials?.loginPassword || '';
-
-    if (requestedEmail && !linkedUserId && requestedPassword.length >= 4) {
-      if (!users.some((u) => u.email.trim().toLowerCase() === requestedEmail)) {
-        const newStudentUser: UserProfile & { password?: string } = {
-          id: `student-user-${Date.now()}`,
-          name: updated.name.trim(),
-          email: requestedEmail,
-          password: requestedPassword,
-          role: 'student',
-          consent_accepted: true,
-          consent_updated_at: new Date().toISOString(),
-        };
-        writeStorage(STORAGE_KEYS.USERS, [...users, newStudentUser]);
-        linkedUserId = newStudentUser.id;
-        loginEmail = requestedEmail;
-      }
-    }
-
+    const caregiver = (updated.caregiver_contact || '').trim().toLowerCase();
     const cleanUpdated: StudentProfile = {
       ...updated,
-      user_id: linkedUserId,
-      login_email: loginEmail,
-      parent_id: updated.parent_id || matchingParent?.id || null,
-      caregiver_contact: normalizedCaregiver,
+      login_email: (updated.login_email || '').trim().toLowerCase(),
+      caregiver_contact: caregiver,
     };
 
     if (supabase) {
@@ -429,10 +226,14 @@ export const dataService = {
         .select()
         .single();
       if (!error && data) return data as StudentProfile;
+      return cleanUpdated;
     }
+    cleanUpdated.parent_id = updated.parent_id || this.findParentId(caregiver);
     const all = readStorage<StudentProfile[]>(STORAGE_KEYS.STUDENTS, INITIAL_STUDENTS);
-    const next = all.map((s) => (s.id === cleanUpdated.id ? cleanUpdated : s));
-    writeStorage(STORAGE_KEYS.STUDENTS, next);
+    writeStorage(
+      STORAGE_KEYS.STUDENTS,
+      all.map((s) => (s.id === cleanUpdated.id ? cleanUpdated : s))
+    );
     return cleanUpdated;
   },
 
@@ -453,7 +254,16 @@ export const dataService = {
     ensureSeeded();
     if (supabase) {
       const { data, error } = await supabase.from('lessons').select('*').order('order_index', { ascending: true });
-      if (!error && data && data.length > 0) return data as Lesson[];
+      if (!error && data) {
+        // Built-in lessons ship with the app; cloud rows add to or override them
+        const cloud = data as Lesson[];
+        const byId = new Map(cloud.map((l) => [l.id, l]));
+        const builtInIds = new Set(INITIAL_LESSONS.map((l) => l.id));
+        return [
+          ...INITIAL_LESSONS.map((l) => byId.get(l.id) || l),
+          ...cloud.filter((l) => !builtInIds.has(l.id)),
+        ];
+      }
     }
     return readStorage<Lesson[]>(STORAGE_KEYS.LESSONS, INITIAL_LESSONS);
   },
@@ -465,7 +275,7 @@ export const dataService = {
     const lessons = readStorage<Lesson[]>(STORAGE_KEYS.LESSONS, INITIAL_LESSONS);
     const created: Lesson = {
       ...input,
-      id: `lesson-custom-${Date.now()}`,
+      id: `lesson-custom-${crypto.randomUUID()}`,
       order_index: lessons.length + 1,
     };
     if (supabase) {
@@ -481,8 +291,7 @@ export const dataService = {
     if (supabase) {
       const { data, error } = await supabase
         .from('lessons')
-        .update(updated)
-        .eq('id', updated.id)
+        .upsert(updated)
         .select()
         .single();
       if (!error && data) return data as Lesson;
@@ -499,7 +308,15 @@ export const dataService = {
     ensureSeeded();
     if (supabase) {
       const { data, error } = await supabase.from('activities').select('*');
-      if (!error && data && data.length > 0) return data as Activity[];
+      if (!error && data) {
+        const cloud = data as Activity[];
+        const byId = new Map(cloud.map((a) => [a.id, a]));
+        const builtInIds = new Set(INITIAL_ACTIVITIES.map((a) => a.id));
+        return [
+          ...INITIAL_ACTIVITIES.map((a) => byId.get(a.id) || a),
+          ...cloud.filter((a) => !builtInIds.has(a.id)),
+        ];
+      }
     }
     return readStorage<Activity[]>(STORAGE_KEYS.ACTIVITIES, INITIAL_ACTIVITIES);
   },
@@ -509,8 +326,7 @@ export const dataService = {
     if (supabase) {
       const { data, error } = await supabase
         .from('activities')
-        .update(updated)
-        .eq('id', updated.id)
+        .upsert(updated)
         .select()
         .single();
       if (!error && data) return data as Activity;
@@ -553,7 +369,7 @@ export const dataService = {
     ensureSeeded();
     const created: LearningRecord = {
       ...record,
-      id: `rec-${Date.now()}`,
+      id: `rec-${crypto.randomUUID()}`,
       completed_at: new Date().toISOString(),
     };
     if (supabase) {
@@ -594,7 +410,7 @@ export const dataService = {
     ensureSeeded();
     const created: Reward = {
       ...reward,
-      id: `rew-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: `rew-${crypto.randomUUID()}`,
       earned_at: new Date().toISOString(),
     };
     if (supabase) {

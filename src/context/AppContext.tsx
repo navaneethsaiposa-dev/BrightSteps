@@ -1,9 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { evaluateAdaptiveDifficulty } from '../services/adaptiveEngine';
+import { authService } from '../services/authService';
 import { dataService } from '../services/dataService';
 import {
   Activity,
   AdaptiveFeedback,
+  AuthDoor,
   DifficultyLevel,
   LearningRecord,
   Lesson,
@@ -54,15 +56,12 @@ interface AppContextValue {
   isLoading: boolean;
   isOffline: boolean;
   refreshAll: () => Promise<void>;
-  signIn: (email: string, password: string) => Promise<{ user?: UserProfile; error?: string }>;
+  /** Which sign-in page 'portal_auth' shows. */
+  authDoor: AuthDoor;
+  openAuth: (door: AuthDoor) => void;
+  /** Opens the app for a user whose account is fully verified. */
+  enterAs: (user: UserProfile) => Promise<void>;
   signInDemo: (role: UserRole) => Promise<void>;
-  register: (params: {
-    name: string;
-    email: string;
-    password: string;
-    role: UserRole;
-    consentAccepted: boolean;
-  }) => Promise<{ user?: UserProfile; error?: string }>;
   signOut: () => Promise<void>;
   recordAttemptAndAdapt: (params: {
     lesson: Lesson;
@@ -81,13 +80,9 @@ interface AppContextValue {
     input: Omit<
       StudentProfile,
       'id' | 'created_at' | 'consecutive_correct' | 'consecutive_incorrect' | 'streak_days'
-    >,
-    credentials?: { loginEmail?: string; loginPassword?: string }
+    >
   ) => Promise<{ student?: StudentProfile; error?: string }>;
-  updateStudentProfile: (
-    student: StudentProfile,
-    credentials?: { loginEmail?: string; loginPassword?: string }
-  ) => Promise<void>;
+  updateStudentProfile: (student: StudentProfile) => Promise<void>;
   deleteStudentProfile: (studentId: string) => Promise<void>;
   updateStudentDifficulty: (
     studentId: string,
@@ -113,10 +108,9 @@ const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [screen, setScreen] = useState<AppScreen>('welcome');
+  const [authDoor, setAuthDoor] = useState<AuthDoor>('family');
   const [selectedCategory, setSelectedCategory] = useState<ModuleCategory>('alphabets');
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() =>
-    dataService.getCurrentUser()
-  );
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [students, setStudents] = useState<StudentProfile[]>([]);
   const [activeStudentId, setActiveStudentId] = useState<string | null>(() =>
     dataService.getActiveStudentId()
@@ -164,7 +158,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      const user = dataService.getCurrentUser();
+      const user = await authService.restoreSession();
       setCurrentUser(user);
       const [loadedStudents, loadedLessons, loadedActivities] = await Promise.all([
         dataService.getStudents(user),
@@ -199,45 +193,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     dataService.setActiveStudentId(studentId);
   };
 
-  const signIn = async (email: string, password: string) => {
-    const res = await dataService.signIn(email, password);
-    if (res.user) {
-      setCurrentUser(res.user);
-      await refreshAll();
-      return { user: res.user };
-    }
-    return { error: res.error || 'Unable to sign in.' };
+  const openAuth = (door: AuthDoor) => {
+    setAuthDoor(door);
+    setScreen('portal_auth');
+  };
+
+  const enterAs = async (user: UserProfile) => {
+    authService.startSession(user);
+    setScreen(user.role === 'student' ? 'student_dashboard' : 'portal_dashboard');
+    await refreshAll();
   };
 
   const signInDemo = async (role: UserRole) => {
-    const user = await dataService.signInAsDemoRole(role);
-    setCurrentUser(user);
+    authService.signInAsDemoRole(role);
+    setScreen(role === 'student' ? 'student_select' : 'portal_dashboard');
     await refreshAll();
-    if (role === 'student') {
-      setScreen('student_select');
-    } else {
-      setScreen('portal_dashboard');
-    }
-  };
-
-  const register = async (params: {
-    name: string;
-    email: string;
-    password: string;
-    role: UserRole;
-    consentAccepted: boolean;
-  }) => {
-    const res = await dataService.registerUser(params);
-    if (res.user) {
-      setCurrentUser(res.user);
-      await refreshAll();
-      return { user: res.user };
-    }
-    return { error: res.error || 'Registration failed.' };
   };
 
   const signOut = async () => {
-    await dataService.signOut();
+    await authService.signOut();
     setCurrentUser(null);
     setUndoStack([]);
     setRedoStack([]);
@@ -335,10 +309,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     input: Omit<
       StudentProfile,
       'id' | 'created_at' | 'consecutive_correct' | 'consecutive_incorrect' | 'streak_days'
-    >,
-    credentials?: { loginEmail?: string; loginPassword?: string }
+    >
   ) => {
-    const res = await dataService.createStudent(input, credentials);
+    const res = await dataService.createStudent(input);
     if (res.error || !res.student) {
       return { error: res.error || 'Could not create student profile.' };
     }
@@ -358,12 +331,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return { student: created };
   };
 
-  const updateStudentProfile = async (
-    student: StudentProfile,
-    credentials?: { loginEmail?: string; loginPassword?: string }
-  ) => {
+  const updateStudentProfile = async (student: StudentProfile) => {
     const previous = students.find((s) => s.id === student.id);
-    const saved = await dataService.updateStudent(student, credentials);
+    const saved = await dataService.updateStudent(student);
     setStudents((prev) => prev.map((s) => (s.id === saved.id ? saved : s)));
     if (previous) {
       pushUndoable({
@@ -591,9 +561,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         isOffline,
         refreshAll,
-        signIn,
+        authDoor,
+        openAuth,
+        enterAs,
         signInDemo,
-        register,
         signOut,
         recordAttemptAndAdapt,
         createStudentProfile,

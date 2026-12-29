@@ -1,6 +1,14 @@
 import { LearningRecord, Reward, StudentProfile, UserProfile } from '../types/database';
 
-export const DEMO_USERS: Array<UserProfile & { password?: string }> = [
+export const DEMO_USERS: UserProfile[] = [
+  {
+    id: 'admin-1',
+    name: 'School Admin (Demo)',
+    email: 'admin@brightsteps.edu',
+    role: 'admin',
+    consent_accepted: true,
+    consent_updated_at: '2026-11-20T08:45:00Z',
+  },
   {
     id: 'teacher-1',
     name: 'Ms. Priya Sharma (Demo Teacher)',

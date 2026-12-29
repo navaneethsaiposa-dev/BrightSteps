@@ -1,4 +1,7 @@
-export type UserRole = 'student' | 'teacher' | 'parent';
+export type UserRole = 'student' | 'teacher' | 'parent' | 'admin';
+
+/** Which sign-in page is shown: families, or school staff. */
+export type AuthDoor = 'family' | 'staff';
 
 export type DifficultyLevel = 'beginner' | 'intermediate' | 'advanced';
 
@@ -26,6 +29,34 @@ export interface UserProfile {
   role: UserRole;
   consent_accepted: boolean;
   consent_updated_at?: string;
+  phone?: string | null;
+  /** Teachers cannot sign in until an admin approves them. */
+  approved?: boolean;
+  age_group?: AgeGroup | null;
+  // Students only: the parent who must confirm the account by email
+  guardian_name?: string | null;
+  guardian_email?: string | null;
+  guardian_phone?: string | null;
+  guardian_relation?: string | null;
+  guardian_verified_at?: string | null;
+}
+
+export interface GuardianDetails {
+  name: string;
+  email: string;
+  phone: string;
+  relation: string;
+}
+
+export interface RegistrationInput {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  role: Exclude<UserRole, 'admin'>;
+  consentAccepted: boolean;
+  ageGroup?: AgeGroup;
+  guardian?: GuardianDetails;
 }
 
 export interface StudentProfile {
@@ -43,7 +74,7 @@ export interface StudentProfile {
   consecutive_correct: number;
   consecutive_incorrect: number;
   streak_days: number;
-  teacher_id: string;
+  teacher_id: string | null;
   parent_id?: string | null;
   caregiver_contact?: string;
   is_demo?: boolean;
