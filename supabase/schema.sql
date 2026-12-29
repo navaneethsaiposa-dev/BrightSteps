@@ -386,6 +386,8 @@ begin
 end;
 $$;
 
+revoke execute on function public.guard_student_changes() from public, anon, authenticated;
+
 drop trigger if exists guard_student_changes on public.students;
 create trigger guard_student_changes
   before insert or update on public.students
