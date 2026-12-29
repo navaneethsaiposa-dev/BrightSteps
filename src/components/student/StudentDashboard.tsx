@@ -1,212 +1,169 @@
 import React from 'react';
-import {
-  Award,
-  CheckCircle2,
-  Flame,
-  Star,
-  UserCheck,
-  Volume2,
-} from 'lucide-react';
+import { ArrowRight, Lock } from 'lucide-react';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import { useApp } from '../../context/AppContext';
 import { MODULE_METADATA } from '../../data/seedLessons';
+import { completedLessonIds, doneToday, nextLesson, streakDays } from '../../services/progress';
 import { ModuleCategory } from '../../types/database';
-import { MascotBanner } from '../common/MascotBanner';
-import { VisualIllustration } from '../common/VisualIllustration';
+import { Sunny } from '../common/Sunny';
+import { Picture, VisualIllustration } from '../common/VisualIllustration';
 
-const CARD_VISUALS: Record<ModuleCategory, string> = {
-  alphabets: 'apple',
-  numbers: 'star',
-  shapes: 'circle',
-  colours: 'rainbow',
-  objects: 'dog',
-  daily_life: 'wash_hands',
-};
+const DAILY_GOAL = 3;
+const SUBJECTS = Object.keys(MODULE_METADATA) as ModuleCategory[];
 
 export const StudentDashboard: React.FC = () => {
-  const {
-    activeStudent,
-    lessons,
-    records,
-    rewards,
-    setSelectedCategory,
-    setScreen,
-  } = useApp();
+  const { activeStudent, currentUser, lessons, records, setSelectedCategory, setStartLessonId, setScreen } =
+    useApp();
   const { speak } = useAccessibility();
 
   if (!activeStudent) {
     return (
-      <div className="max-w-3xl mx-auto p-6 text-center space-y-4">
-        <p className="text-xl font-bold">Please pick a student profile first.</p>
-        <button
-          type="button"
-          onClick={() => setScreen('student_select')}
-          className="touch-target px-6 py-3 rounded-2xl bg-sky-600 text-white font-bold"
-        >
-          Choose Profile
+      <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-5">
+        <Sunny className="w-28 h-28 mx-auto" />
+        <p className="text-2xl font-extrabold">Let’s find your picture first.</p>
+        <button type="button" onClick={() => setScreen('student_select')} className="btn-step px-8 text-xl">
+          Choose who is learning
         </button>
       </div>
     );
   }
 
-  const studentRecords = records.filter((r) => r.student_id === activeStudent.id);
-  const completedLessonIds = new Set(
-    studentRecords.filter((r) => r.completion_status === 'completed').map((r) => r.lesson_id)
-  );
-  const studentRewards = rewards.filter((r) => r.student_id === activeStudent.id);
+  const mine = records.filter((r) => r.student_id === activeStudent.id);
+  const done = completedLessonIds(mine);
+  const subjects = activeStudent.assigned_modules.length > 0 ? activeStudent.assigned_modules : SUBJECTS;
+  const next = nextLesson(lessons, mine, subjects);
+  const today = doneToday(mine);
+  const streak = streakDays(mine);
 
-  const assignedCategories =
-    activeStudent.assigned_modules.length > 0
-      ? activeStudent.assigned_modules
-      : (Object.keys(MODULE_METADATA) as ModuleCategory[]);
-
-  const totalEnabledLessons = lessons.filter(
-    (l) => l.is_enabled && assignedCategories.includes(l.category)
-  ).length;
-  const totalCompletedCount = lessons.filter(
-    (l) =>
-      l.is_enabled &&
-      assignedCategories.includes(l.category) &&
-      completedLessonIds.has(l.id)
-  ).length;
-  const overallPercent =
-    totalEnabledLessons > 0
-      ? Math.round((totalCompletedCount / totalEnabledLessons) * 100)
-      : 0;
+  const open = (cat: ModuleCategory, lessonId: string | null = null) => {
+    setSelectedCategory(cat);
+    setStartLessonId(lessonId);
+    speak(`Opening ${MODULE_METADATA[cat].title}`);
+    setScreen('student_module');
+  };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-      {/* Top Student Profile & Simple Visual Progress */}
-      <section className="bs-surface bg-white rounded-3xl border-2 border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-5">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <VisualIllustration
-            visualKey={activeStudent.avatar}
-            size="md"
-            label={activeStudent.name}
+          <Picture
+            name={activeStudent.avatar === 'star' ? 'ui_star' : activeStudent.avatar}
+            className="w-16 h-16 sm:w-20 sm:h-20"
           />
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900">
-              Hi, {activeStudent.name}!
-            </h1>
-            <p className="text-sm sm:text-base font-bold text-slate-600">
-              Level:{' '}
-              <span className="capitalize text-sky-700">{activeStudent.learning_level}</span> •{' '}
-              {totalCompletedCount} lessons completed
-            </p>
-          </div>
+          <h1 className="text-4xl sm:text-5xl font-extrabold leading-none">Hi, {activeStudent.name}!</h1>
         </div>
-
-        {/* Simple Visual Progress + Rewards Button */}
-        <div className="w-full lg:w-auto flex flex-wrap items-center gap-3">
-          <div className="flex-1 min-w-[200px] sm:min-w-[240px] p-3 rounded-2xl bg-sky-50 border-2 border-sky-200">
-            <div className="flex justify-between text-xs font-extrabold text-sky-900 mb-1.5">
-              <span>My Progress</span>
-              <span>{overallPercent}%</span>
-            </div>
-            <div className="h-4 rounded-full bg-white border border-sky-200 overflow-hidden">
-              <div
-                className="h-full bg-emerald-500 rounded-full transition-all"
-                style={{ width: `${Math.max(6, overallPercent)}%` }}
-              />
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setScreen('student_rewards')}
-            className="touch-target px-5 py-3.5 rounded-2xl bg-amber-100 hover:bg-amber-200 border-2 border-amber-300 text-amber-950 font-extrabold flex items-center gap-2 cursor-pointer"
-          >
-            <Award className="w-5 h-5 text-amber-700" />
-            <span>{studentRewards.length} Rewards</span>
-          </button>
-
-          <div className="px-4 py-3.5 rounded-2xl bg-orange-50 border-2 border-orange-200 text-orange-900 font-extrabold flex items-center gap-1.5 text-sm">
-            <Flame className="w-5 h-5 text-orange-500" />
-            <span>{activeStudent.streak_days}d Streak</span>
-          </div>
-
+        {currentUser?.role !== 'student' && (
           <button
             type="button"
             onClick={() => setScreen('student_select')}
-            className="touch-target px-4 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm flex items-center gap-1.5 cursor-pointer"
+            className="touch-target px-4 font-bold text-sky-700 hover:underline cursor-pointer"
           >
-            <UserCheck className="w-5 h-5" />
-            Switch
+            Change learner
           </button>
-        </div>
-      </section>
+        )}
+      </div>
 
-      <MascotBanner message="Pick a big card below to start learning!" compact />
+      <div className="grid lg:grid-cols-[1.7fr_1fr] gap-5">
+        {next ? (
+          <button
+            type="button"
+            onClick={() => open(next.category, next.id)}
+            style={{ backgroundColor: MODULE_METADATA[next.category].accentColor, color: '#fff' }}
+            className="rounded-[2rem] p-6 sm:p-8 text-left flex flex-wrap sm:flex-nowrap items-center gap-6 cursor-pointer transition-transform hover:-translate-y-1"
+          >
+            <VisualIllustration
+              visualKey={next.lesson_content.visualKey}
+              colourHex={next.lesson_content.colourHex}
+              size="xl"
+            />
+            <span className="space-y-4 min-w-0">
+              <span className="block">
+                <span className="block text-lg">Your next step</span>
+                <span className="block font-extrabold text-3xl sm:text-4xl leading-tight">{next.title}</span>
+              </span>
+              <span className="inline-flex items-center gap-2 rounded-2xl px-6 py-3 font-extrabold text-xl" style={{ backgroundColor: '#ffc233', color: '#151e47' }}>
+                Go
+                <ArrowRight className="w-6 h-6" aria-hidden="true" />
+              </span>
+            </span>
+          </button>
+        ) : (
+          <div className="panel p-8 flex items-center gap-5">
+            <Picture name="ui_trophy" className="w-24 h-24" />
+            <p className="text-2xl font-extrabold">You finished every lesson! Pick any one to play again.</p>
+          </div>
+        )}
 
-      {/* 6 Large Learning Cards */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {(Object.keys(MODULE_METADATA) as ModuleCategory[]).map((cat) => {
-          const meta = MODULE_METADATA[cat];
-          const isAssigned = assignedCategories.includes(cat);
-          const catLessons = lessons.filter((l) => l.category === cat && l.is_enabled);
-          const doneCount = catLessons.filter((l) => completedLessonIds.has(l.id)).length;
-          const pct = catLessons.length > 0 ? Math.round((doneCount / catLessons.length) * 100) : 0;
-
-          return (
+        <div className="panel p-6 flex flex-col justify-center gap-5">
+          <div>
+            <h2 className="text-xl font-extrabold">Today’s stars</h2>
             <div
-              key={cat}
-              className={`bs-surface bg-white rounded-3xl border-3 ${meta.borderClass} p-6 shadow-sm flex flex-col justify-between gap-5 ${
-                !isAssigned ? 'opacity-60' : ''
-              }`}
+              className="flex gap-2 mt-2"
+              role="img"
+              aria-label={`${Math.min(today, DAILY_GOAL)} of ${DAILY_GOAL} stars today`}
             >
-              <div className="flex items-start justify-between gap-3">
-                <VisualIllustration visualKey={CARD_VISUALS[cat]} size="lg" label={meta.title} />
-
-                <button
-                  type="button"
-                  onClick={() => speak(`${meta.title}. ${meta.subtitle}`, true)}
-                  className="touch-target p-3 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-900 cursor-pointer"
-                  aria-label={`Hear about ${meta.title}`}
-                >
-                  <Volume2 className="w-6 h-6" />
-                </button>
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-2xl font-black text-slate-900">{meta.title}</h2>
-                  {doneCount > 0 && (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-extrabold">
-                      <CheckCircle2 className="w-4 h-4" />
-                      {doneCount}/{catLessons.length}
-                    </span>
-                  )}
-                </div>
-                <p className="text-sm sm:text-base font-bold text-slate-600 mt-1">
-                  {meta.subtitle}
-                </p>
-              </div>
-
-              <div className="space-y-3">
-                <div className="h-3 rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    className="h-full bg-emerald-500 rounded-full"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  disabled={!isAssigned}
-                  onClick={() => {
-                    setSelectedCategory(cat);
-                    speak(`Opening ${meta.title}`);
-                    setScreen('student_module');
-                  }}
-                  className="w-full student-card-btn py-4 px-5 rounded-2xl bg-sky-600 hover:bg-sky-700 disabled:bg-slate-300 text-white font-black text-lg flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-                >
-                  <Star className="w-5 h-5 fill-amber-300 text-amber-300" />
-                  {isAssigned ? `Open ${meta.shortTitle}` : 'Paused by Teacher'}
-                </button>
-              </div>
+              {Array.from({ length: DAILY_GOAL }, (_, i) => (
+                <Picture
+                  key={i}
+                  name="ui_star"
+                  className={`w-14 h-14 ${i < today ? '' : 'grayscale opacity-25'}`}
+                />
+              ))}
             </div>
-          );
-        })}
+            <p className="mt-2 text-slate-700">
+              {today >= DAILY_GOAL
+                ? 'You got all three. Well done!'
+                : `Play ${DAILY_GOAL - today} more ${DAILY_GOAL - today === 1 ? 'activity' : 'activities'}.`}
+            </p>
+          </div>
+          {streak > 0 && (
+            <p className="flex items-center gap-2 text-lg font-bold">
+              <Picture name="ui_fire" className="w-8 h-8" />
+              {streak} {streak === 1 ? 'day' : 'days'} in a row
+            </p>
+          )}
+        </div>
+      </div>
+
+      <section className="space-y-4">
+        <h2 className="text-2xl font-extrabold">Choose what to learn</h2>
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+          {SUBJECTS.map((cat) => {
+            const meta = MODULE_METADATA[cat];
+            const all = lessons.filter((l) => l.category === cat && l.is_enabled);
+            const count = all.filter((l) => done.has(l.id)).length;
+            const allowed = subjects.includes(cat);
+            return (
+              <button
+                key={cat}
+                type="button"
+                disabled={!allowed}
+                onClick={() => open(cat)}
+                className="panel p-5 text-left flex flex-col gap-4 cursor-pointer transition-transform hover:-translate-y-1 disabled:opacity-55 disabled:cursor-not-allowed disabled:transform-none"
+              >
+                <span className="flex items-start justify-between">
+                  <Picture name={meta.picture} className="w-16 h-16 sm:w-20 sm:h-20" />
+                  {!allowed && <Lock className="w-6 h-6 text-slate-500" aria-label="Paused by your teacher" />}
+                </span>
+                <span className="block">
+                  <span className="block font-extrabold text-xl sm:text-2xl leading-tight">{meta.title}</span>
+                  <span className="block text-slate-600 mt-1">
+                    {allowed ? `${count} of ${all.length} done` : 'Your teacher paused this'}
+                  </span>
+                </span>
+                <span className="block h-3 rounded-full bg-slate-100 overflow-hidden mt-auto">
+                  <span
+                    className="block h-full rounded-full"
+                    style={{
+                      width: `${all.length ? (count / all.length) * 100 : 0}%`,
+                      backgroundColor: meta.accentColor,
+                    }}
+                  />
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </section>
     </div>
   );

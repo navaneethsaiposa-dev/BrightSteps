@@ -1,0 +1,103 @@
+import React, { useMemo, useRef, useState } from 'react';
+import { useAccessibility } from '../../context/AccessibilityContext';
+import { useApp } from '../../context/AppContext';
+import { audioService } from '../../services/audioService';
+import { shuffled } from '../../services/progress';
+import { VisualIllustration } from '../common/VisualIllustration';
+import { Sunny } from '../common/Sunny';
+import { Celebration } from './Celebration';
+import { useFinish } from './useFinish';
+
+const PAIRS = { beginner: 3, intermediate: 4, advanced: 6 };
+
+export const MemoryGame: React.FC<{ onDone: () => void }> = ({ onDone }) => {
+  const { lessons, activeStudent } = useApp();
+  const { speak } = useAccessibility();
+  const { result, finish, reset } = useFinish();
+  const [seed, setSeed] = useState(() => String(Date.now()));
+  const [open, setOpen] = useState<number[]>([]);
+  const [found, setFound] = useState<string[]>([]);
+  const misses = useRef(0);
+  const pairs = PAIRS[activeStudent?.learning_level || 'beginner'];
+
+  const cards = useMemo(() => {
+    const pictures = shuffled(lessons.filter((l) => l.category === 'objects' && l.is_enabled), seed).slice(0, pairs);
+    return shuffled([...pictures, ...pictures], `${seed}-deal`);
+  }, [lessons, pairs, seed]);
+
+  const flip = (i: number) => {
+    if (open.length === 2 || open.includes(i) || found.includes(cards[i].id)) return;
+    audioService.playTap();
+    speak(cards[i].title);
+    const next = [...open, i];
+    setOpen(next);
+    if (next.length < 2) return;
+    if (cards[next[0]].id === cards[next[1]].id) {
+      const all = [...found, cards[i].id];
+      window.setTimeout(() => {
+        audioService.playSuccess();
+        setFound(all);
+        setOpen([]);
+        if (all.length === cards.length / 2) {
+          finish({
+            lesson: { id: 'game-memory', title: 'Memory cards', category: 'objects' },
+            name: 'Memory cards',
+            wrong: 0,
+            correct: all.length,
+            // Some misses are part of the game, so only many extra turns lower the score
+            score: Math.max(60, 100 - Math.max(0, misses.current - all.length) * 5),
+            adapt: false,
+          });
+        }
+      }, 700);
+    } else {
+      misses.current += 1;
+      window.setTimeout(() => setOpen([]), 1600);
+    }
+  };
+
+  if (result) {
+    return (
+      <Celebration
+        result={result}
+        nextLabel="More games"
+        onNext={onDone}
+        onAgain={() => {
+          reset();
+          misses.current = 0;
+          setFound([]);
+          setOpen([]);
+          setSeed(String(Date.now()));
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className={`grid gap-3 sm:gap-4 mx-auto ${pairs === 6 ? 'grid-cols-3 sm:grid-cols-4 max-w-3xl' : pairs === 4 ? 'grid-cols-2 sm:grid-cols-4 max-w-3xl' : 'grid-cols-2 sm:grid-cols-3 max-w-2xl'}`}>
+      {cards.map((card, i) => {
+        const up = open.includes(i) || found.includes(card.id);
+        return (
+          <button
+            key={i}
+            type="button"
+            onClick={() => flip(i)}
+            aria-label={up ? card.title : `Card ${i + 1}`}
+            className={`btn-step aspect-square p-3 flex flex-col items-center justify-center gap-1 ${up ? 'btn-plain' : ''} ${
+              found.includes(card.id) ? '!bg-emerald-100' : ''
+            }`}
+          >
+            {up ? (
+              <>
+                <VisualIllustration visualKey={card.lesson_content.visualKey} size="md" />
+                <span className="text-lg leading-tight">{card.title}</span>
+              </>
+            ) : (
+              <Sunny className="w-16 h-16" />
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+};

@@ -1,35 +1,38 @@
-# BrightSteps — Interactive Computer-Based Learning Tool (Project ID: 25SCP06)
+# BrightSteps (project 25SCP06)
 
-An inclusive, self-paced, cross-platform Progressive Web Application (PWA) designed for students with intellectual disabilities, accompanied by a role-based Teacher & Parent Monitoring Portal.
+Picture lessons, a friendly voice and calm games for children with intellectual disabilities,
+with separate pages for parents, teachers and the school admin.
 
-## Features
+## Start it
 
-- **Student Learning Portal**: Welcome screen with Sunny mascot, learner profile picker, 6 visual learning cards (Alphabets A–Z, Numbers 1–20, 6 Shapes, 8 Colours, 24 Everyday Objects across 6 categories, and 10 step-by-step Daily-Life Skills), rewards/badges, and zero timers/leaderboards.
-- **Reusable Game Engine**: Multiple-Choice, Matching, Identify the Object, Counting (with adaptive simple addition), and Daily-Life Sequence ordering games with unlimited attempts and positive encouragement.
-- **Adaptive Difficulty Engine**: Automatically adjusts between Beginner, Intermediate, and Advanced based on consecutive performance while allowing manual teacher overrides.
-- **Audio & Accessibility**: Web Speech API narration (with text caption fallback), gentle Web Audio chimes, Repeat Audio, Mute/Unmute, Font Size scaling, Calm/Warm/High-Contrast themes, and Reduced Motion mode.
-- **Verified Accounts**: Separate Student & Parent and Admin & Teacher logins. Emails are confirmed with a code, parents confirm each student, admins approve teachers, and weak passwords are refused.
-- **Teacher & Parent Portal**: Role-based access, Student Management, Lesson & Activity Management, real-time Recharts Analytics across learning domains, and Activity History.
-- **PWA & Cross-Platform**: Web App Manifest, Service Worker offline caching, and responsive layouts from 360px mobile to 1920px desktop.
+You need [Node.js](https://nodejs.org) 20 or newer.
 
-## Getting Started
+- **Windows:** double-click `start-brightsteps.bat`.
+- **Any computer:** `npm install`, then `npm run dev`. It opens at http://localhost:5173
 
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-2. Run locally:
-   ```bash
-   npm run dev
-   ```
-3. Run tests & production build:
-   ```bash
-   npm test
-   npm run build
-   ```
+`npm run dev` uses the live Supabase project and sends real emails.
+`npm run demo` uses sample accounts and shows codes on screen, so it needs no internet.
+`npm test` runs the tests and `npm run build` makes the files to publish.
 
-## Email verification and Supabase
+## What is inside
 
-- `npm run dev` uses the live BrightSteps Supabase project and sends real codes by email.
-  The email sender must be set up first: [supabase/SETUP.md](supabase/SETUP.md), steps 2 to 4.
-- `npm run demo` uses a database in your browser with demo accounts and on-screen test codes.
+- **Learn:** 94 lessons in six subjects, each with a picture, a voice and a game. The path of
+  stepping stones shows what is done and what comes next.
+- **Games:** memory cards, letter and number tracing, and a calm breathing corner.
+- **Rewards:** stars, badges and days in a row.
+- **Levels:** games get harder or easier from the child's own answers. Teachers can switch this off.
+- **Parents and teachers:** progress charts, history, download to Excel (CSV), print, and private notes.
+- **Teachers:** add lessons with a picture picker, pause lessons or games, manage students.
+- **Admin:** approve teachers and give each student a teacher.
+- **Accounts:** emails are confirmed with a code, a parent confirms each student, and weak passwords
+  are refused.
+- **Easier to use:** text size, day, warm, night and high-contrast colours, voice choice, less movement.
+- **Offline:** a signed-in child can keep learning. Results are sent when the internet returns.
+
+## Supabase
+
+The email sender and the first admin are explained in [supabase/SETUP.md](supabase/SETUP.md).
+
+## Credits
+
+Pictures: Microsoft Fluent Emoji (MIT). Fonts: Baloo 2 and Atkinson Hyperlegible (OFL).

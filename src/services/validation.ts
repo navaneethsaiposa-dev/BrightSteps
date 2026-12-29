@@ -135,23 +135,32 @@ export function validateEmailFormat(rawEmail: string): string | null {
  */
 export async function checkEmailDomain(rawEmail: string): Promise<string | null> {
   const domain = normalizeEmail(rawEmail).split('@')[1];
+  const query = `name=${encodeURIComponent(domain)}&type=MX`;
+  const body =
+    (await askDns(`https://dns.google/resolve?${query}`)) ||
+    (await askDns(`https://cloudflare-dns.com/dns-query?${query}`));
+  if (!body) return null;
+  const mailServers = (body.Answer || []).filter((a) => a.type === 15 && !/^0 \.?$/.test(a.data));
+  if (body.Status === 3 || (body.Status === 0 && mailServers.length === 0)) {
+    return `"${domain}" cannot receive email. Please check the address.`;
+  }
+  return null;
+}
+
+interface DnsReply {
+  Status: number;
+  Answer?: Array<{ type: number; data: string }>;
+}
+
+async function askDns(url: string): Promise<DnsReply | null> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4000);
+  const timer = setTimeout(() => controller.abort(), 3000);
   try {
-    const res = await fetch(
-      `https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=MX`,
-      { signal: controller.signal }
-    );
-    if (!res.ok) return null;
-    const body = (await res.json()) as {
-      Status: number;
-      Answer?: Array<{ type: number; data: string }>;
-    };
-    const mailServers = (body.Answer || []).filter((a) => a.type === 15 && !/^0 \.?$/.test(a.data));
-    if (body.Status === 3 || (body.Status === 0 && mailServers.length === 0)) {
-      return `"${domain}" cannot receive email. Please check the address.`;
-    }
-    return null;
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { accept: 'application/dns-json' },
+    });
+    return res.ok ? ((await res.json()) as DnsReply) : null;
   } catch {
     return null;
   } finally {

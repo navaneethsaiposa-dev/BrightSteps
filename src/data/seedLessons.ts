@@ -56,7 +56,7 @@ const NUMBER_WORDS = [
   'One', 'Two', 'Three', 'Four', 'Five',
   'Six', 'Seven', 'Eight', 'Nine', 'Ten',
   'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen',
-  'Sixteen', 'Seven-teen', 'Eighteen', 'Nineteen', 'Twenty',
+  'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty',
 ];
 
 const NUMBER_DISPLAY_WORDS = [
@@ -77,12 +77,12 @@ export const NUMBER_LESSONS: Lesson[] = Array.from({ length: 20 }, (_, i) => {
     title: `Number ${num} — ${word}`,
     category: 'numbers',
     sub_category: num <= 10 ? 'Counting 1 to 10' : 'Counting 11 to 20',
-    description: `Count ${num} ${word.toLowerCase()} object${num > 1 ? 's' : ''}.`,
+    description: `Learn to count to ${num}.`,
     difficulty_level: num <= 5 ? 'beginner' : num <= 12 ? 'intermediate' : 'advanced',
     lesson_content: {
       primaryLabel: String(num),
       secondaryLabel: word,
-      oneLineExplanation: `Count together: ${num} ${word.toLowerCase()}!`,
+      oneLineExplanation: num === 1 ? 'There is just one. Point to it!' : `Point to each picture and count to ${num}.`,
       visualType: 'number',
       visualKey,
       numericValue: num,
@@ -583,15 +583,85 @@ export function buildInitialActivities(lessons: Lesson[]): Activity[] {
 
 export const INITIAL_ACTIVITIES: Activity[] = buildInitialActivities(INITIAL_LESSONS);
 
+/**
+ * Lessons a teacher adds have no saved activity, so their game is made on the spot:
+ * counting for numbers, ordering for step-by-step skills, otherwise "which one is this?".
+ */
+export function buildCustomActivity(lesson: Lesson, all: Lesson[]): Activity | null {
+  const content = lesson.lesson_content;
+  const base = {
+    id: `act-${lesson.id}-auto`,
+    lesson_id: lesson.id,
+    category: lesson.category,
+    difficulty_level: lesson.difficulty_level,
+    is_enabled: true,
+  };
+  if (lesson.category === 'daily_life' && (content.steps?.length || 0) >= 2) {
+    const steps = content.steps!;
+    return {
+      ...base,
+      activity_type: 'sequence',
+      question: `Put the steps for "${lesson.title}" in the right order!`,
+      audio_prompt: `Let us arrange the steps for ${lesson.title} from first to last.`,
+      options: steps.map((st) => ({
+        id: `step-${st.stepNumber}`,
+        label: st.title,
+        visualKey: st.visualKey,
+      })),
+      correct_answer: steps.map((st) => `step-${st.stepNumber}`),
+      hint_text: `Think about what you do first, next, and last.`,
+    };
+  }
+  if (lesson.category === 'numbers' && content.numericValue) {
+    const n = content.numericValue;
+    const values = [n, n + 1, n + 2, ...(n > 1 ? [n - 1] : [])];
+    return {
+      ...base,
+      activity_type: 'counting',
+      question: 'How many do you see?',
+      audio_prompt: 'Let us count together. How many are there?',
+      options: values.map((v) => ({ id: String(v), label: String(v), numericValue: v })),
+      correct_answer: String(n),
+      hint_text: `Touch each picture and count up to ${n}.`,
+    };
+  }
+  const others = all.filter(
+    (l) =>
+      l.id !== lesson.id &&
+      l.category === lesson.category &&
+      l.is_enabled &&
+      l.lesson_content.primaryLabel !== content.primaryLabel &&
+      l.lesson_content.visualKey !== content.visualKey
+  );
+  if (others.length < 2) return null;
+  const start = lesson.id.length % others.length;
+  const picks = [0, 1, 2].map((i) => others[(start + i) % others.length]);
+  const options = Array.from(new Set([lesson, ...picks]));
+  return {
+    ...base,
+    activity_type: 'identify_object',
+    question: 'What is this picture?',
+    audio_prompt: 'Look closely at the picture. What is this?',
+    options: options.map((l) => ({
+      id: l.id,
+      label: l.lesson_content.primaryLabel,
+      visualKey: l.lesson_content.visualKey,
+      colourHex: l.lesson_content.colourHex,
+    })),
+    correct_answer: lesson.id,
+    hint_text: content.oneLineExplanation || lesson.description,
+  };
+}
+
 export const MODULE_METADATA: Record<
   ModuleCategory,
   {
     title: string;
     shortTitle: string;
     subtitle: string;
+    /** Deep enough for white text on top. */
     accentColor: string;
-    bgClass: string;
-    borderClass: string;
+    picture: string;
     analyticsGroup: string;
   }
 > = {
@@ -599,54 +669,48 @@ export const MODULE_METADATA: Record<
     title: 'Alphabets',
     shortTitle: 'A–Z',
     subtitle: 'Letters & words from A to Z',
-    accentColor: '#4A90E2',
-    bgClass: 'bg-sky-50',
-    borderClass: 'border-sky-300',
+    accentColor: '#3450dd',
+    picture: 'ui_letters',
     analyticsGroup: 'Literacy',
   },
   numbers: {
     title: 'Numbers',
     shortTitle: '1–20',
     subtitle: 'Count objects & simple math',
-    accentColor: '#58CC7A',
-    bgClass: 'bg-emerald-50',
-    borderClass: 'border-emerald-300',
+    accentColor: '#0b7a53',
+    picture: 'ui_numbers',
     analyticsGroup: 'Numeracy',
   },
   shapes: {
     title: 'Shapes',
     shortTitle: 'Shapes',
     subtitle: 'Circle, Square, Triangle & more',
-    accentColor: '#8B5CF6',
-    bgClass: 'bg-violet-50',
-    borderClass: 'border-violet-300',
+    accentColor: '#6d42d8',
+    picture: 'ui_shapes',
     analyticsGroup: 'Shapes & Colours',
   },
   colours: {
     title: 'Colours',
     shortTitle: 'Colours',
     subtitle: 'Bright colours & matching',
-    accentColor: '#F59E0B',
-    bgClass: 'bg-amber-50',
-    borderClass: 'border-amber-300',
+    accentColor: '#c2470f',
+    picture: 'ui_palette',
     analyticsGroup: 'Shapes & Colours',
   },
   objects: {
     title: 'Everyday Objects',
     shortTitle: 'Objects',
     subtitle: 'Fruits, Animals, Vehicles & more',
-    accentColor: '#EC4899',
-    bgClass: 'bg-pink-50',
-    borderClass: 'border-pink-300',
+    accentColor: '#b9266a',
+    picture: 'step_toys',
     analyticsGroup: 'Everyday Objects',
   },
   daily_life: {
     title: 'Daily-Life Skills',
     shortTitle: 'Life Skills',
     subtitle: 'Step-by-step everyday habits',
-    accentColor: '#0EA5E9',
-    bgClass: 'bg-cyan-50',
-    borderClass: 'border-cyan-300',
+    accentColor: '#0b7285',
+    picture: 'brush_teeth',
     analyticsGroup: 'Daily-Life Skills',
   },
 };

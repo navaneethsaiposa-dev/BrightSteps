@@ -42,7 +42,7 @@ export const PwaUpdatePrompt: React.FC = () => {
   return (
     <div className="fixed bottom-4 right-4 left-4 sm:left-auto z-50 max-w-md space-y-2">
       {needRefresh && (
-        <div className="bs-surface bg-sky-900 text-white rounded-2xl p-4 shadow-xl flex items-center justify-between gap-3">
+        <div className="bg-sky-900 text-white rounded-2xl p-4 shadow-xl flex items-center justify-between gap-3">
           <p className="text-sm font-bold">A new version of BrightSteps is ready!</p>
           <div className="flex items-center gap-2">
             <button
@@ -65,7 +65,7 @@ export const PwaUpdatePrompt: React.FC = () => {
       )}
 
       {offlineReady && !needRefresh && (
-        <div className="bs-surface bg-emerald-800 text-white rounded-2xl p-3.5 shadow-lg flex items-center justify-between gap-3">
+        <div className="bg-emerald-800 text-white rounded-2xl p-3.5 shadow-lg flex items-center justify-between gap-3">
           <p className="text-xs sm:text-sm font-bold">
             BrightSteps is cached for offline learning!
           </p>
@@ -81,7 +81,7 @@ export const PwaUpdatePrompt: React.FC = () => {
       )}
 
       {installPrompt && !dismissedInstall && (
-        <div className="bs-surface bg-white border-2 border-sky-300 text-slate-900 rounded-2xl p-3.5 shadow-lg flex items-center justify-between gap-3">
+        <div className="bg-white border-2 border-sky-300 text-slate-900 rounded-2xl p-3.5 shadow-lg flex items-center justify-between gap-3">
           <p className="text-xs sm:text-sm font-bold">
             Install BrightSteps app for quick access
           </p>

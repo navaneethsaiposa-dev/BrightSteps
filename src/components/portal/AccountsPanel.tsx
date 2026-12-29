@@ -6,7 +6,7 @@ import { UserProfile } from '../../types/database';
 
 /** Admin only: approve teachers, give students a teacher, and see every account. */
 export const AccountsPanel: React.FC = () => {
-  const { students, updateStudentProfile } = useApp();
+  const { students, updateStudentProfile, attempt } = useApp();
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [error, setError] = useState('');
 
@@ -41,7 +41,7 @@ export const AccountsPanel: React.FC = () => {
         </div>
       )}
 
-      <section className="bs-surface bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
+      <section className="panel p-5 space-y-3">
         <h2 className="text-lg font-extrabold text-slate-900">Teachers</h2>
         {teachers.length === 0 && <p className="text-sm text-slate-600">No teachers yet.</p>}
         <ul className="divide-y divide-slate-100">
@@ -76,7 +76,7 @@ export const AccountsPanel: React.FC = () => {
         </ul>
       </section>
 
-      <section className="bs-surface bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
+      <section className="panel p-5 space-y-3">
         <h2 className="text-lg font-extrabold text-slate-900">Give each student a teacher</h2>
         {students.length === 0 && <p className="text-sm text-slate-600">No students yet.</p>}
         <ul className="divide-y divide-slate-100">
@@ -86,7 +86,10 @@ export const AccountsPanel: React.FC = () => {
               <select
                 aria-label={`Teacher for ${s.name}`}
                 value={s.teacher_id || ''}
-                onChange={(e) => updateStudentProfile({ ...s, teacher_id: e.target.value || null })}
+                onChange={(e) => {
+                  const teacher_id = e.target.value || null;
+                  attempt(() => updateStudentProfile({ ...s, teacher_id }));
+                }}
                 className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 text-sm font-semibold max-w-full"
               >
                 <option value="">No teacher yet</option>
@@ -101,7 +104,7 @@ export const AccountsPanel: React.FC = () => {
         </ul>
       </section>
 
-      <section className="bs-surface bg-white rounded-3xl border border-slate-200 p-5 space-y-3">
+      <section className="panel p-5 space-y-3">
         <h2 className="text-lg font-extrabold text-slate-900">All accounts ({users.length})</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">

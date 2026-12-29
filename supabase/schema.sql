@@ -474,6 +474,53 @@ create policy "rewards_insert_scoped" on public.rewards
     )
   );
 
+-- 7. NOTES between a student's teacher and parent
+create table if not exists public.student_messages (
+  id text primary key default gen_random_uuid()::text,
+  student_id text not null references public.students(id) on delete cascade,
+  author_id uuid references public.users(id) on delete set null default auth.uid(),
+  author_name text not null default '',
+  author_role text not null default '',
+  body text not null check (char_length(trim(body)) between 1 and 1000),
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_messages_student on public.student_messages(student_id, created_at desc);
+alter table public.student_messages enable row level security;
+
+-- The sender's identity always comes from their account, never from the browser
+create or replace function public.stamp_message_author()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  new.author_id := auth.uid();
+  new.created_at := now();
+  select u.name, u.role into new.author_name, new.author_role from public.users u where u.id = auth.uid();
+  return new;
+end;
+$$;
+revoke execute on function public.stamp_message_author() from public, anon, authenticated;
+
+drop trigger if exists stamp_message_author on public.student_messages;
+create trigger stamp_message_author
+  before insert on public.student_messages
+  for each row execute function public.stamp_message_author();
+
+-- The inner query obeys the students policies; a student cannot read notes about themselves
+create policy "messages_select_adults" on public.student_messages
+  for select using (
+    public.current_user_role() in ('teacher', 'parent', 'admin')
+    and exists (select 1 from public.students s where s.id = student_messages.student_id)
+  );
+create policy "messages_insert_adults" on public.student_messages
+  for insert with check (
+    author_id = auth.uid()
+    and public.current_user_role() in ('teacher', 'parent', 'admin')
+    and exists (select 1 from public.students s where s.id = student_messages.student_id)
+  );
+
 -- Storage bucket for lesson media (images & audio)
 insert into storage.buckets (id, name, public)
 values ('lesson-media', 'lesson-media', false)

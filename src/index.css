@@ -1,117 +1,172 @@
 @import "tailwindcss";
+@import "./theme-dark.css";
 
-@layer base {
-  :root {
-    --bs-primary: #4A90E2;
-    --bs-primary-dark: #2E6FBE;
-    --bs-secondary: #58CC7A;
-    --bs-secondary-dark: #34A857;
-    --bs-accent: #FFD166;
-    --bs-accent-dark: #E0A82E;
-    --bs-bg: #FAFBFD;
-    --bs-surface: #FFFFFF;
-    --bs-text: #1E293B;
-    --bs-muted: #475569;
-    --bs-border: #DCE6F2;
-  }
+@theme {
+  --font-sans: 'Atkinson Hyperlegible', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Baloo 2 Variable', 'Atkinson Hyperlegible', system-ui, sans-serif;
 
-  html {
-    font-family: 'Nunito', 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
-    background-color: var(--bs-bg);
-    color: var(--bs-text);
-    scroll-behavior: smooth;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  body {
-    margin: 0;
-    min-height: 100vh;
-    overflow-x: hidden;
-    background-color: var(--bs-bg);
-    color: var(--bs-text);
-  }
-
-  /* High-visibility accessible focus ring */
-  *:focus-visible {
-    outline: 4px solid #F59E0B;
-    outline-offset: 3px;
-  }
+  /* BrightSteps cobalt replaces Tailwind's sky everywhere */
+  --color-sky-50: #eff3ff;
+  --color-sky-100: #dfe7ff;
+  --color-sky-200: #c3d1ff;
+  --color-sky-300: #9cb2ff;
+  --color-sky-400: #7d97fb;
+  --color-sky-500: #4c6bf0;
+  --color-sky-600: #3450dd;
+  --color-sky-700: #2a40b5;
+  --color-sky-800: #25378f;
+  --color-sky-900: #213072;
+  --color-sky-950: #151e47;
+  --color-sun: #ffc233;
 }
 
-/* Accessibility theme variations */
+:root {
+  --bs-bg: #f5f7fe;
+}
+
 html.theme-warm {
-  --bs-bg: #FFFBEB;
-  --bs-surface: #FFFFFF;
-  --bs-border: #FDE68A;
+  --bs-bg: #fff7e6;
 }
 
-html.theme-high-contrast {
-  --bs-bg: #0F172A;
-  --bs-surface: #1E293B;
-  --bs-text: #FFFFFF;
-  --bs-muted: #E2E8F0;
-  --bs-border: #FACC15;
-  --bs-primary: #38BDF8;
-  --bs-secondary: #4ADE80;
-  --bs-accent: #FACC15;
+html {
+  font-family: var(--font-sans);
+  background-color: var(--bs-bg);
+  color: var(--color-slate-900);
+  -webkit-tap-highlight-color: transparent;
 }
 
-html.theme-high-contrast body,
-html.theme-high-contrast .bs-surface {
-  background-color: var(--bs-surface) !important;
-  color: var(--bs-text) !important;
-  border-color: var(--bs-border) !important;
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
 }
 
-html.theme-high-contrast .bs-page {
-  background-color: var(--bs-bg) !important;
-  color: var(--bs-text) !important;
+h1,
+h2,
+h3,
+.font-extrabold,
+.font-black {
+  font-family: var(--font-display);
 }
 
-html.theme-high-contrast .bs-muted {
-  color: var(--bs-muted) !important;
+h1,
+h2 {
+  text-wrap: balance;
+  letter-spacing: -0.01em;
 }
 
-/* Font scale modes */
+*:focus-visible {
+  outline: 4px solid #f59e0b;
+  outline-offset: 3px;
+}
+
+input,
+select,
+textarea {
+  background-color: var(--color-white);
+  color: var(--color-slate-900);
+}
+
 html.font-normal {
   font-size: 16px;
 }
-
 html.font-large {
   font-size: 19px;
 }
-
 html.font-xlarge {
   font-size: 22px;
 }
 
-/* Reduced motion */
 html.reduced-motion *,
 html.reduced-motion *::before,
 html.reduced-motion *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
-  scroll-behavior: auto !important;
 }
 
-/* Large touch targets for students */
 .touch-target {
   min-height: 48px;
   min-width: 48px;
 }
 
-.student-card-btn {
-  min-height: 64px;
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
+/* Raised card used on every screen */
+.panel {
+  background-color: var(--color-white);
+  border-radius: 1.5rem;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-slate-200) 80%, transparent),
+    0 12px 28px -18px rgb(21 30 71 / 0.28);
 }
 
-@media (hover: hover) {
-  .student-card-btn:hover {
-    transform: translateY(-2px);
+/* Big learner buttons: a solid edge that presses in, so it is clear they were tapped */
+.btn-step {
+  --edge: var(--color-sky-800);
+  min-height: 56px;
+  border-radius: 1.1rem;
+  font-family: var(--font-display);
+  font-weight: 700;
+  background-color: var(--color-sky-600);
+  color: var(--color-white);
+  box-shadow: 0 5px 0 var(--edge);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+  cursor: pointer;
+}
+.btn-step:hover {
+  filter: brightness(1.07);
+}
+.btn-step:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--edge);
+}
+.btn-step:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-sun {
+  --edge: #c98a00;
+  background-color: var(--color-sun);
+  color: #151e47;
+}
+.btn-go {
+  --edge: var(--color-emerald-900);
+  background-color: var(--color-emerald-700);
+}
+.btn-plain {
+  --edge: var(--color-slate-300);
+  background-color: var(--color-white);
+  color: var(--color-slate-900);
+  box-shadow: 0 0 0 2px var(--edge), 0 5px 0 1px var(--edge);
+}
+.btn-plain:active {
+  box-shadow: 0 0 0 2px var(--edge);
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.bob {
+  animation: bob 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bob {
+    animation: none;
   }
 }
 
-.student-card-btn:active {
-  transform: scale(0.98);
+@media print {
+  header,
+  nav,
+  footer,
+  aside,
+  .no-print {
+    display: none !important;
+  }
+  .panel {
+    box-shadow: none;
+    break-inside: avoid;
+  }
 }

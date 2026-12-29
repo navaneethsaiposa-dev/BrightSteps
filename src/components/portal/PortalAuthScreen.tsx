@@ -221,7 +221,7 @@ export const PortalAuthScreen: React.FC = () => {
       </button>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        <div className="bs-surface bg-white rounded-3xl border border-slate-200 p-5 sm:p-8 shadow-sm space-y-5">
+        <div className="panel p-5 sm:p-8 space-y-5">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
               {isEntry ? <Lock className="w-6 h-6" /> : <MailCheck className="w-6 h-6" />}
@@ -459,7 +459,7 @@ export const PortalAuthScreen: React.FC = () => {
         <div className="space-y-5">
           {/* Sample accounts exist only in the browser database, never in the cloud */}
           {authService.isTestMode() && isEntry && (
-            <div className="bs-surface bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-3">
+            <div className="panel p-6 space-y-3">
               <h2 className="text-lg font-extrabold text-slate-900">Try a demo account</h2>
               {DEMO_ROLES[authDoor].map((d) => (
                 <button
@@ -478,7 +478,7 @@ export const PortalAuthScreen: React.FC = () => {
             </div>
           )}
 
-          <div className="bs-surface bg-slate-50 rounded-3xl border border-slate-200 p-5 space-y-2.5 text-sm text-slate-700">
+          <div className="rounded-3xl bg-slate-100 p-5 space-y-2.5 text-sm text-slate-700">
             <h2 className="flex items-center gap-2 font-extrabold text-slate-900">
               <ShieldCheck className="w-5 h-5 text-emerald-600" />
               How we keep children safe

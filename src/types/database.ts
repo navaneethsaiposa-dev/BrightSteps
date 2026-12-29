@@ -169,6 +169,16 @@ export interface LearningRecord {
   completed_at: string;
 }
 
+export interface StudentMessage {
+  id: string;
+  student_id: string;
+  author_id: string | null;
+  author_name: string;
+  author_role: string;
+  body: string;
+  created_at: string;
+}
+
 export interface Reward {
   id: string;
   student_id: string;
@@ -181,7 +191,9 @@ export interface Reward {
 
 export interface AccessibilitySettings {
   fontSize: 'normal' | 'large' | 'xlarge';
-  theme: 'calm' | 'warm' | 'high-contrast';
+  theme: 'calm' | 'warm' | 'night' | 'high-contrast';
+  /** Name of the chosen device voice; empty picks the best one. */
+  voiceName?: string;
   reducedMotion: boolean;
   audioEnabled: boolean;
   soundEffectsEnabled: boolean;

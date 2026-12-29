@@ -12,6 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/baloo-2": "^6.0.1",
+    "@fontsource/atkinson-hyperlegible": "^6.0.0",
     "@supabase/supabase-js": "^2.49.1",
     "framer-motion": "^12.4.10",
     "lucide-react": "^0.475.0",
@@ -20,6 +22,7 @@
     "recharts": "^2.15.1"
   },
   "devDependencies": {
+    "@iconify-json/fluent-emoji-flat": "^1.2.6",
     "@tailwindcss/vite": "^4.0.9",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",

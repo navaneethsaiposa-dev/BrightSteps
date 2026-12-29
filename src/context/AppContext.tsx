@@ -1,5 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { MODULE_METADATA } from '../data/seedLessons';
 import { evaluateAdaptiveDifficulty } from '../services/adaptiveEngine';
+import { streakDays } from '../services/progress';
 import { authService } from '../services/authService';
 import { dataService } from '../services/dataService';
 import {
@@ -22,6 +24,7 @@ export type AppScreen =
   | 'student_dashboard'
   | 'student_module'
   | 'student_rewards'
+  | 'student_games'
   | 'portal_auth'
   | 'portal_dashboard';
 
@@ -31,20 +34,14 @@ interface UndoableAction {
   redo: () => Promise<void>;
 }
 
-export interface ActivityUndoRedoHandlers {
-  canUndo: boolean;
-  canRedo: boolean;
-  undo: () => void;
-  redo: () => void;
-  undoLabel?: string;
-  redoLabel?: string;
-}
-
 interface AppContextValue {
   screen: AppScreen;
   setScreen: (screen: AppScreen) => void;
   selectedCategory: ModuleCategory;
   setSelectedCategory: (cat: ModuleCategory) => void;
+  /** Lesson to open first in the lesson screen; null means the first unfinished one. */
+  startLessonId: string | null;
+  setStartLessonId: (id: string | null) => void;
   currentUser: UserProfile | null;
   students: StudentProfile[];
   activeStudent: StudentProfile | null;
@@ -55,7 +52,7 @@ interface AppContextValue {
   rewards: Reward[];
   isLoading: boolean;
   isOffline: boolean;
-  refreshAll: () => Promise<void>;
+  refreshAll: (quiet?: boolean) => Promise<void>;
   /** Which sign-in page 'portal_auth' shows. */
   authDoor: AuthDoor;
   openAuth: (door: AuthDoor) => void;
@@ -64,7 +61,9 @@ interface AppContextValue {
   signInDemo: (role: UserRole) => Promise<void>;
   signOut: () => Promise<void>;
   recordAttemptAndAdapt: (params: {
-    lesson: Lesson;
+    lesson: Pick<Lesson, 'id' | 'title' | 'category'>;
+    /** False for the extra games, which should not change the learning level. */
+    adapt?: boolean;
     activity?: Activity | null;
     activityName: string;
     score: number;
@@ -92,6 +91,7 @@ interface AppContextValue {
   assignModules: (studentId: string, modules: ModuleCategory[]) => Promise<void>;
   createCustomLesson: (input: Omit<Lesson, 'id' | 'order_index'>) => Promise<Lesson>;
   updateLessonItem: (lesson: Lesson) => Promise<void>;
+  deleteCustomLesson: (lesson: Lesson) => Promise<void>;
   toggleActivityEnabled: (activity: Activity) => Promise<void>;
   // Global & contextual Undo/Redo
   canUndo: boolean;
@@ -101,15 +101,40 @@ interface AppContextValue {
   historyNotice: string;
   undo: () => Promise<void>;
   redo: () => Promise<void>;
-  setActivityUndoRedo: (handlers: ActivityUndoRedoHandlers | null) => void;
+  /** Runs a save and shows a message if it fails. */
+  attempt: (action: () => Promise<unknown>) => Promise<boolean>;
+}
+
+/** Each screen has its own address, so Back, Forward and Refresh work as people expect. */
+const SCREEN_PATHS: Record<AppScreen, string> = {
+  welcome: '',
+  student_select: 'choose',
+  student_dashboard: 'learn',
+  student_module: 'lesson',
+  student_rewards: 'rewards',
+  student_games: 'games',
+  portal_auth: 'sign-in',
+  portal_dashboard: 'portal',
+};
+
+function readAddress(): { screen: AppScreen; detail: string } {
+  const [path, detail = ''] = window.location.hash.replace(/^#\/?/, '').split('/');
+  const match = (Object.keys(SCREEN_PATHS) as AppScreen[]).find((k) => SCREEN_PATHS[k] === path);
+  return { screen: match || 'welcome', detail };
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [screen, setScreen] = useState<AppScreen>('welcome');
-  const [authDoor, setAuthDoor] = useState<AuthDoor>('family');
-  const [selectedCategory, setSelectedCategory] = useState<ModuleCategory>('alphabets');
+  const [screen, setScreen] = useState<AppScreen>(() => readAddress().screen);
+  const [authDoor, setAuthDoor] = useState<AuthDoor>(() =>
+    readAddress().detail === 'staff' ? 'staff' : 'family'
+  );
+  const [selectedCategory, setSelectedCategory] = useState<ModuleCategory>(() => {
+    const { detail } = readAddress();
+    return detail in MODULE_METADATA ? (detail as ModuleCategory) : 'alphabets';
+  });
+  const [startLessonId, setStartLessonId] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [students, setStudents] = useState<StudentProfile[]>([]);
   const [activeStudentId, setActiveStudentId] = useState<string | null>(() =>
@@ -124,16 +149,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
 
+  const refreshQuietly = useRef<(() => Promise<void>) | null>(null);
+
   // Portal undo/redo history stacks
   const [undoStack, setUndoStack] = useState<UndoableAction[]>([]);
   const [redoStack, setRedoStack] = useState<UndoableAction[]>([]);
   const [historyNotice, setHistoryNotice] = useState('');
-  const [activityUndoRedo, setActivityUndoRedo] = useState<ActivityUndoRedoHandlers | null>(
-    null
-  );
+
+  // Keep the address bar and the screen in step
+  useEffect(() => {
+    const detail =
+      screen === 'student_module' ? selectedCategory : screen === 'portal_auth' ? authDoor : '';
+    const hash = `#/${SCREEN_PATHS[screen]}${detail ? `/${detail}` : ''}`;
+    if (window.location.hash !== hash && !(screen === 'welcome' && !window.location.hash)) {
+      window.history.pushState(null, '', hash);
+    }
+    window.scrollTo(0, 0);
+  }, [screen, selectedCategory, authDoor]);
 
   useEffect(() => {
-    const onOnline = () => setIsOffline(false);
+    const onPop = () => {
+      const { screen: next, detail } = readAddress();
+      if (next === 'student_module' && detail in MODULE_METADATA) {
+        setSelectedCategory(detail as ModuleCategory);
+      }
+      if (next === 'portal_auth') setAuthDoor(detail === 'staff' ? 'staff' : 'family');
+      setScreen(next);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  useEffect(() => {
+    const onOnline = () => {
+      setIsOffline(false);
+      refreshQuietly.current?.();
+    };
     const onOffline = () => setIsOffline(true);
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
@@ -150,16 +201,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }, 3500);
   }, []);
 
+  const attempt = useCallback(
+    async (action: () => Promise<unknown>) => {
+      try {
+        await action();
+        return true;
+      } catch (e) {
+        showNotice(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
+        return false;
+      }
+    },
+    [showNotice]
+  );
+
   const pushUndoable = useCallback((action: UndoableAction) => {
     setUndoStack((prev) => [...prev.slice(-19), action]);
     setRedoStack([]);
   }, []);
 
-  const refreshAll = useCallback(async () => {
-    setIsLoading(true);
+  const refreshAll = useCallback(async (quiet = false) => {
+    if (!quiet) setIsLoading(true);
     try {
       const user = await authService.restoreSession();
       setCurrentUser(user);
+      if (user) await dataService.flushOutbox(user.id);
       const [loadedStudents, loadedLessons, loadedActivities] = await Promise.all([
         dataService.getStudents(user),
         dataService.getLessons(),
@@ -170,6 +235,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setActivities(loadedActivities);
 
       const studentIds = loadedStudents.map((s) => s.id);
+      if (dataService.isCloudMode() && studentIds.length === 0) {
+        setRecords([]);
+        setRewards([]);
+        return;
+      }
       const [loadedRecords, loadedRewards] = await Promise.all([
         dataService.getLearningRecords(studentIds.length > 0 ? studentIds : undefined),
         dataService.getRewards(studentIds.length > 0 ? studentIds : undefined),
@@ -184,6 +254,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshAll();
   }, [refreshAll]);
+
+  // Adults see new results when they come back to the tab
+  useEffect(() => {
+    refreshQuietly.current = () => refreshAll(true);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && screen === 'portal_dashboard') refreshAll(true);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [refreshAll, screen]);
+
+  // The portal is only for signed-in adults
+  useEffect(() => {
+    if (isLoading) return;
+    if (screen === 'portal_dashboard' && (!currentUser || currentUser.role === 'student')) {
+      setScreen(currentUser ? 'student_dashboard' : 'portal_auth');
+    }
+  }, [isLoading, screen, currentUser]);
 
   const activeStudent =
     students.find((s) => s.id === activeStudentId) || students[0] || null;
@@ -220,7 +308,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const recordAttemptAndAdapt = async (params: {
-    lesson: Lesson;
+    lesson: Pick<Lesson, 'id' | 'title' | 'category'>;
+    adapt?: boolean;
     activity?: Activity | null;
     activityName: string;
     score: number;
@@ -251,17 +340,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       difficulty_at_attempt: student.learning_level,
     });
 
-    const { updatedStudent, feedback } = evaluateAdaptiveDifficulty(student, {
+    const { updatedStudent, feedback } = evaluateAdaptiveDifficulty(
+      params.adapt === false ? { ...student, adaptive_enabled: false } : student,
+      {
       wasCorrectFirstTry,
       attemptsUsed: params.attemptsUsed,
       timeTakenSeconds: params.timeTakenSeconds,
     });
-
-    await dataService.updateStudent(updatedStudent);
+    updatedStudent.adaptive_enabled = student.adaptive_enabled;
 
     const existingRewards = rewards.filter((r) => r.student_id === student.id);
     const studentRecordsAfter = [newRecord, ...records.filter((r) => r.student_id === student.id)];
     const newlyEarned: Reward[] = [];
+    const newStreak = streakDays(studentRecordsAfter);
+    updatedStudent.streak_days = Math.max(1, newStreak);
 
     const starReward = await dataService.addReward({
       student_id: student.id,
@@ -272,28 +364,46 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
     newlyEarned.push(starReward);
 
-    const hasMilestone5 = existingRewards.some((r) => r.reward_name === '5 Lessons Champion');
-    if (studentRecordsAfter.length >= 5 && !hasMilestone5) {
-      const m5 = await dataService.addReward({
-        student_id: student.id,
-        reward_type: 'milestone',
-        reward_name: '5 Lessons Champion',
-        description: 'Completed 5 interactive learning activities!',
-        icon_name: 'trophy',
-      });
-      newlyEarned.push(m5);
+    for (const goal of [5, 10, 25, 50, 100]) {
+      const name = `${goal} Lessons Champion`;
+      if (studentRecordsAfter.length >= goal && !existingRewards.some((r) => r.reward_name === name)) {
+        newlyEarned.push(
+          await dataService.addReward({
+            student_id: student.id,
+            reward_type: 'milestone',
+            reward_name: name,
+            description: `Completed ${goal} learning activities!`,
+            icon_name: 'trophy',
+          })
+        );
+      }
     }
 
     if (feedback.reason === 'level_up') {
       const lvlBadge = await dataService.addReward({
         student_id: student.id,
         reward_type: 'badge',
-        reward_name: `Level Up: ${feedback.newLevel.toUpperCase()}`,
+        reward_name: `Level up: ${feedback.newLevel}`,
         description: `Stepped up to ${feedback.newLevel} difficulty!`,
         icon_name: 'sparkles',
       });
       newlyEarned.push(lvlBadge);
     }
+
+    const streakName = `${newStreak} Day Streak`;
+    if ([3, 7, 14, 30].includes(newStreak) && !existingRewards.some((r) => r.reward_name === streakName)) {
+      newlyEarned.push(
+        await dataService.addReward({
+          student_id: student.id,
+          reward_type: 'streak',
+          reward_name: streakName,
+          description: `Learned ${newStreak} days in a row!`,
+          icon_name: 'flame',
+        })
+      );
+    }
+
+    await dataService.updateStudent(updatedStudent);
 
     setRecords((prev) => [newRecord, ...prev]);
     setRewards((prev) => [...newlyEarned, ...prev]);
@@ -375,7 +485,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     adaptiveEnabled: boolean
   ) => {
     const previous = students.find((s) => s.id === studentId);
-    const saved = await dataService.setStudentDifficulty(studentId, level, adaptiveEnabled);
+    const saved =
+      previous &&
+      (await dataService.updateStudent({
+        ...previous,
+        learning_level: level,
+        adaptive_enabled: adaptiveEnabled,
+      }));
     if (saved) {
       setStudents((prev) => prev.map((s) => (s.id === saved.id ? saved : s)));
       if (previous) {
@@ -396,7 +512,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const assignModules = async (studentId: string, modules: ModuleCategory[]) => {
     const previous = students.find((s) => s.id === studentId);
-    const saved = await dataService.assignModulesToStudent(studentId, modules);
+    const saved =
+      previous && (await dataService.updateStudent({ ...previous, assigned_modules: modules }));
     if (saved) {
       setStudents((prev) => prev.map((s) => (s.id === saved.id ? saved : s)));
       if (previous) {
@@ -453,6 +570,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const deleteCustomLesson = async (lesson: Lesson) => {
+    await dataService.deleteLesson(lesson.id);
+    setLessons((prev) => prev.filter((l) => l.id !== lesson.id));
+    showNotice(`Deleted "${lesson.title}"`);
+  };
+
   const toggleActivityEnabled = async (activity: Activity) => {
     const saved = await dataService.updateActivity({
       ...activity,
@@ -472,58 +595,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const isModuleScreen = screen === 'student_module';
-
-  const canUndo = isModuleScreen && activityUndoRedo
-    ? activityUndoRedo.canUndo
-    : undoStack.length > 0;
-  const canRedo = isModuleScreen && activityUndoRedo
-    ? activityUndoRedo.canRedo
-    : redoStack.length > 0;
-
-  const undoLabel =
-    isModuleScreen && activityUndoRedo
-      ? activityUndoRedo.undoLabel || 'Undo step'
-      : undoStack[undoStack.length - 1]?.label || 'Nothing to undo';
-
-  const redoLabel =
-    isModuleScreen && activityUndoRedo
-      ? activityUndoRedo.redoLabel || 'Redo step'
-      : redoStack[redoStack.length - 1]?.label || 'Nothing to redo';
+  const canUndo = undoStack.length > 0;
+  const canRedo = redoStack.length > 0;
+  const undoLabel = undoStack[undoStack.length - 1]?.label || 'Nothing to undo';
+  const redoLabel = redoStack[redoStack.length - 1]?.label || 'Nothing to redo';
 
   const undo = useCallback(async () => {
-    if (screen === 'student_module' && activityUndoRedo) {
-      if (activityUndoRedo.canUndo) {
-        activityUndoRedo.undo();
-      }
-      return;
-    }
     if (undoStack.length === 0) return;
     const action = undoStack[undoStack.length - 1];
-    await action.undo();
+    try {
+      await action.undo();
+    } catch {
+      showNotice('That could not be undone. Please try again.');
+      return;
+    }
     setUndoStack((prev) => prev.slice(0, -1));
     setRedoStack((prev) => [...prev, action]);
     showNotice(`Undid: ${action.label}`);
-  }, [screen, activityUndoRedo, undoStack, showNotice]);
+  }, [undoStack, showNotice]);
 
   const redo = useCallback(async () => {
-    if (screen === 'student_module' && activityUndoRedo) {
-      if (activityUndoRedo.canRedo) {
-        activityUndoRedo.redo();
-      }
-      return;
-    }
     if (redoStack.length === 0) return;
     const action = redoStack[redoStack.length - 1];
-    await action.redo();
+    try {
+      await action.redo();
+    } catch {
+      showNotice('That could not be redone. Please try again.');
+      return;
+    }
     setRedoStack((prev) => prev.slice(0, -1));
     setUndoStack((prev) => [...prev, action]);
     showNotice(`Redid: ${action.label}`);
-  }, [screen, activityUndoRedo, redoStack, showNotice]);
+  }, [redoStack, showNotice]);
 
   // Global keyboard shortcuts: Ctrl+Z / Ctrl+Y (Cmd+Z / Cmd+Shift+Z on macOS)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (screen !== 'portal_dashboard') return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
         return;
@@ -541,7 +649,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undo, redo]);
+  }, [undo, redo, screen]);
 
   return (
     <AppContext.Provider
@@ -550,6 +658,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setScreen,
         selectedCategory,
         setSelectedCategory,
+        startLessonId,
+        setStartLessonId,
         currentUser,
         students,
         activeStudent,
@@ -574,6 +684,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         assignModules,
         createCustomLesson,
         updateLessonItem,
+        deleteCustomLesson,
         toggleActivityEnabled,
         canUndo,
         canRedo,
@@ -582,7 +693,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         historyNotice,
         undo,
         redo,
-        setActivityUndoRedo,
+        attempt,
       }}
     >
       {children}

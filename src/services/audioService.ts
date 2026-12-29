@@ -7,17 +7,24 @@ class AudioService {
   private sfxEnabled = true;
   private speechRate: 'slow' | 'normal' = 'slow';
   private bgMusicInterval: number | null = null;
+  private voiceName = '';
+  private speakTimer: number | null = null;
+  // Chrome can stop mid-sentence if nothing holds on to the utterance
+  private current: SpeechSynthesisUtterance | null = null;
+  private onSpeakingCallback: ((speaking: boolean) => void) | null = null;
   private onCaptionCallback: ((text: string) => void) | null = null;
 
   public setSettings(opts: {
     audioEnabled: boolean;
     soundEffectsEnabled: boolean;
     speechRate: 'slow' | 'normal';
+    voiceName: string;
     backgroundMusicEnabled: boolean;
   }) {
     this.speechEnabled = opts.audioEnabled;
     this.sfxEnabled = opts.soundEffectsEnabled;
     this.speechRate = opts.speechRate;
+    this.voiceName = opts.voiceName;
     if (!opts.audioEnabled) {
       this.stopSpeech();
     }
@@ -32,11 +39,42 @@ class AudioService {
     this.onCaptionCallback = cb;
   }
 
+  public onSpeaking(cb: (speaking: boolean) => void) {
+    this.onSpeakingCallback = cb;
+  }
+
+  /** Browsers load voices late, so this reports them now and again when they arrive. */
+  public onVoices(cb: (voices: SpeechSynthesisVoice[]) => void): () => void {
+    if (!this.isSpeechSupported()) return () => {};
+    const report = () => cb(this.englishVoices());
+    report();
+    window.speechSynthesis.addEventListener?.('voiceschanged', report);
+    return () => window.speechSynthesis.removeEventListener?.('voiceschanged', report);
+  }
+
+  private englishVoices(): SpeechSynthesisVoice[] {
+    return window.speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang));
+  }
+
+  /** Indian English first, then the most natural-sounding English voice on the device. */
+  private pickVoice(): SpeechSynthesisVoice | null {
+    const voices = this.englishVoices();
+    const chosen = voices.find((v) => v.name === this.voiceName);
+    if (chosen) return chosen;
+    const score = (v: SpeechSynthesisVoice) =>
+      (/natural|neural|google/i.test(v.name) ? 2 : 0) +
+      (/en[-_]IN/i.test(v.lang) ? 3 : 0) +
+      (v.localService || navigator.onLine ? 1 : -5);
+    return [...voices].sort((a, b) => score(b) - score(a))[0] || null;
+  }
+
   public isSpeechSupported(): boolean {
     return typeof window !== 'undefined' && 'speechSynthesis' in window;
   }
 
   public stopSpeech() {
+    if (this.speakTimer !== null) window.clearTimeout(this.speakTimer);
+    this.onSpeakingCallback?.(false);
     if (this.isSpeechSupported()) {
       try {
         window.speechSynthesis.cancel();
@@ -54,17 +92,25 @@ class AudioService {
     if (!this.speechEnabled && !options?.force) return;
     if (!this.isSpeechSupported()) return;
 
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'en-US';
-      utterance.rate = this.speechRate === 'slow' ? 0.82 : 0.96;
-      utterance.pitch = 1.05;
-      utterance.volume = 1;
-      window.speechSynthesis.speak(utterance);
-    } catch {
-      // Safe fallback: visual caption already updated
-    }
+    this.stopSpeech();
+    // Chrome ignores speech that starts in the same moment as a cancel
+    this.speakTimer = window.setTimeout(() => {
+      try {
+        const utterance = new SpeechSynthesisUtterance(text);
+        const voice = this.pickVoice();
+        if (voice) utterance.voice = voice;
+        utterance.lang = voice?.lang || 'en-IN';
+        utterance.rate = this.speechRate === 'slow' ? 0.82 : 0.96;
+        utterance.onstart = () => this.onSpeakingCallback?.(true);
+        utterance.onend = () => this.onSpeakingCallback?.(false);
+        utterance.onerror = () => this.onSpeakingCallback?.(false);
+        this.current = utterance;
+        window.speechSynthesis.resume();
+        window.speechSynthesis.speak(this.current);
+      } catch {
+        // The caption already shows the words
+      }
+    }, 60);
   }
 
   private getAudioContext(): AudioContext | null {

@@ -24,7 +24,7 @@ export function evaluateAdaptiveDifficulty(
 
   if (!student.adaptive_enabled) {
     return {
-      updatedStudent: student,
+      updatedStudent: { ...student },
       feedback: {
         previousLevel: currentLevel,
         newLevel: currentLevel,

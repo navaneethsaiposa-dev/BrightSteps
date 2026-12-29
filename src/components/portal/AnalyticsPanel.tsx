@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { AlertCircle, CheckCircle2, Clock, TrendingUp } from 'lucide-react';
+import { Download, Printer } from 'lucide-react';
 import { MODULE_METADATA } from '../../data/seedLessons';
 import { LearningRecord, ModuleCategory, StudentProfile } from '../../types/database';
 
@@ -61,22 +61,24 @@ export const AnalyticsPanel: React.FC<AnalyticsPanelProps> = ({ students, record
 
   // Improvement over time
   const timelineData = useMemo(() => {
-    const chronological = [...filteredRecords].sort(
-      (a, b) => new Date(a.completed_at).getTime() - new Date(b.completed_at).getTime()
-    );
-    return chronological.map((r, idx) => ({
-      label: new Date(r.completed_at).toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-      }) + ` (#${idx + 1})`,
-      score: r.score,
-      activity: r.activity_name,
-    }));
+    const days = new Map<string, { label: string; total: number; count: number }>();
+    const oldestFirst = [...filteredRecords].sort((x, y) => x.completed_at.localeCompare(y.completed_at));
+    for (const r of oldestFirst) {
+      const date = new Date(r.completed_at);
+      const day = days.get(date.toDateString()) || {
+        label: date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+        total: 0,
+        count: 0,
+      };
+      day.total += r.score;
+      day.count += 1;
+      days.set(date.toDateString(), day);
+    }
+    return [...days.values()].map((d) => ({ label: d.label, score: Math.round(d.total / d.count) }));
   }, [filteredRecords]);
 
   // Totals & Difficult topics computed directly from real records
   const stats = useMemo(() => {
-    const totalAttempts = filteredRecords.reduce((s, r) => s + r.attempts, 0);
     const correctAnswers = filteredRecords.reduce((s, r) => s + r.correct_count, 0);
     const incorrectAnswers = filteredRecords.reduce((s, r) => s + r.incorrect_count, 0);
     const avgTime =
@@ -99,20 +101,62 @@ export const AnalyticsPanel: React.FC<AnalyticsPanelProps> = ({ students, record
       .sort((a, b) => a.avg - b.avg || b.wrong - a.wrong);
 
     return {
-      totalAttempts,
       correctAnswers,
       incorrectAnswers,
       avgTime,
-      difficultTopics: byCategory.filter((t) => t.wrong > 0 || t.avg < 90).slice(0, 3),
+      difficultTopics: byCategory.filter((t) => t.avg < 80).slice(0, 3),
     };
   }, [filteredRecords]);
+
+  const downloadCsv = () => {
+    const name = (id: string) => students.find((st) => st.id === id)?.name || '';
+    // A leading = + - or @ would run as a formula in Excel
+    const cell = (v: string | number) =>
+      `"${String(v).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
+    const rows = [
+      ['Student', 'Date', 'Subject', 'Activity', 'Score', 'Tries', 'Seconds', 'Result'],
+      ...filteredRecords.map((r) => [
+        name(r.student_id),
+        new Date(r.completed_at).toLocaleString(),
+        MODULE_METADATA[r.category].title,
+        r.activity_name,
+        r.score,
+        r.attempts,
+        r.time_taken,
+        r.completion_status === 'completed' ? 'Completed' : 'Needs practice',
+      ]),
+    ];
+    const blob = new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], {
+      type: 'text/csv',
+    });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'brightsteps-progress.csv';
+    link.click();
+    URL.revokeObjectURL(link.href);
+  };
 
   return (
     <div className="space-y-6">
       {/* Filters */}
-      <div className="bs-surface bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-4">
-        <h2 className="text-lg font-extrabold text-slate-900">Learning Progress Analytics</h2>
-        <div className="flex flex-wrap gap-3">
+      <div className="panel p-4 flex flex-wrap items-center justify-between gap-4">
+        <h2 className="text-2xl font-extrabold text-slate-900">Progress report</h2>
+        <div className="flex flex-wrap gap-3 no-print">
+          <button
+            type="button"
+            disabled={filteredRecords.length === 0}
+            onClick={downloadCsv}
+            className="touch-target px-4 rounded-xl border border-slate-300 font-bold text-sm flex items-center gap-2 cursor-pointer disabled:opacity-40"
+          >
+            <Download className="w-4 h-4" /> Download
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="touch-target px-4 rounded-xl border border-slate-300 font-bold text-sm flex items-center gap-2 cursor-pointer"
+          >
+            <Printer className="w-4 h-4" /> Print
+          </button>
           <select
             aria-label="Filter analytics by student"
             value={studentFilter}
@@ -140,75 +184,61 @@ export const AnalyticsPanel: React.FC<AnalyticsPanelProps> = ({ students, record
         </div>
       </div>
 
-      {/* Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bs-surface bg-white rounded-2xl border border-slate-200 p-4">
-          <div className="flex items-center gap-2 text-emerald-700 text-xs font-bold uppercase">
-            <CheckCircle2 className="w-4 h-4" /> Correct Answers
+      <dl className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          ['Activities played', filteredRecords.length],
+          ['Right answers', stats.correctAnswers],
+          ['Extra tries', stats.incorrectAnswers],
+          ['Average time', `${stats.avgTime}s`],
+        ].map(([label, value]) => (
+          <div key={label} className="panel p-5">
+            <dt className="text-sm text-slate-600">{label}</dt>
+            <dd className="text-4xl font-extrabold leading-tight mt-1">{value}</dd>
           </div>
-          <p className="text-2xl font-black mt-1">{stats.correctAnswers}</p>
-        </div>
-        <div className="bs-surface bg-white rounded-2xl border border-slate-200 p-4">
-          <div className="flex items-center gap-2 text-amber-700 text-xs font-bold uppercase">
-            <AlertCircle className="w-4 h-4" /> Practice Retries
-          </div>
-          <p className="text-2xl font-black mt-1">{stats.incorrectAnswers}</p>
-        </div>
-        <div className="bs-surface bg-white rounded-2xl border border-slate-200 p-4">
-          <div className="flex items-center gap-2 text-sky-700 text-xs font-bold uppercase">
-            <TrendingUp className="w-4 h-4" /> Total Attempts
-          </div>
-          <p className="text-2xl font-black mt-1">{stats.totalAttempts}</p>
-        </div>
-        <div className="bs-surface bg-white rounded-2xl border border-slate-200 p-4">
-          <div className="flex items-center gap-2 text-violet-700 text-xs font-bold uppercase">
-            <Clock className="w-4 h-4" /> Avg Time / Activity
-          </div>
-          <p className="text-2xl font-black mt-1">{stats.avgTime}s</p>
-        </div>
-      </div>
+        ))}
+      </dl>
 
       {filteredRecords.length === 0 ? (
-        <div className="bs-surface bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-600 font-semibold">
-          No learning records match this filter yet. Complete a student activity to see live charts!
+        <div className="panel p-8 text-center text-slate-600 font-semibold">
+          Nothing here yet. Results appear after a student plays an activity.
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Domain Progress Bar Chart */}
-          <div className="bs-surface bg-white rounded-2xl border border-slate-200 p-5">
+          <div className="panel p-5">
             <h3 className="font-extrabold text-slate-900 mb-4">
-              Average Score by Learning Domain (%)
+              Average score by subject
             </h3>
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={domainData} margin={{ top: 8, right: 12, left: -12, bottom: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis dataKey="domain" tick={{ fontSize: 11 }} interval={0} angle={-12} textAnchor="end" height={50} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
-                  <Tooltip />
-                  <Bar dataKey="avgScore" name="Avg Score (%)" fill="#4A90E2" radius={[8, 8, 0, 0]} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" />
+                  <XAxis dataKey="domain" tick={{ fontSize: 12, fill: 'var(--color-slate-700)' }} interval={0} angle={-12} textAnchor="end" height={50} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: 'var(--color-slate-700)' }} />
+                  <Tooltip contentStyle={{ background: 'var(--color-white)', color: 'var(--color-slate-900)', borderRadius: 12, border: '1px solid var(--color-slate-200)' }} />
+                  <Bar dataKey="avgScore" name="Avg Score (%)" fill="var(--color-sky-600)" radius={[8, 8, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </div>
 
           {/* Improvement Over Time */}
-          <div className="bs-surface bg-white rounded-2xl border border-slate-200 p-5">
+          <div className="panel p-5">
             <h3 className="font-extrabold text-slate-900 mb-4">
-              Improvement Over Time (Scores)
+              Average score each day
             </h3>
             <div className="h-64 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={timelineData} margin={{ top: 8, right: 12, left: -12, bottom: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                  <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} />
-                  <Tooltip />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-slate-200)" />
+                  <XAxis dataKey="label" tick={{ fontSize: 12, fill: 'var(--color-slate-700)' }} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 12, fill: 'var(--color-slate-700)' }} />
+                  <Tooltip contentStyle={{ background: 'var(--color-white)', color: 'var(--color-slate-900)', borderRadius: 12, border: '1px solid var(--color-slate-200)' }} />
                   <Line
                     type="monotone"
                     dataKey="score"
                     name="Score (%)"
-                    stroke="#58CC7A"
+                    stroke="var(--color-emerald-600)"
                     strokeWidth={3}
                     dot={{ r: 5 }}
                   />
@@ -220,13 +250,13 @@ export const AnalyticsPanel: React.FC<AnalyticsPanelProps> = ({ students, record
       )}
 
       {/* Topics Needing Gentle Support */}
-      <div className="bs-surface bg-white rounded-2xl border border-slate-200 p-5">
+      <div className="panel p-5">
         <h3 className="font-extrabold text-slate-900 mb-3">
-          Topics Recommended for Extra Support
+          Subjects that need more practice
         </h3>
         {stats.difficultTopics.length === 0 ? (
           <p className="text-sm text-emerald-700 font-semibold">
-            Great steady progress across all practiced topics!
+            No subject needs extra practice right now.
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -237,7 +267,7 @@ export const AnalyticsPanel: React.FC<AnalyticsPanelProps> = ({ students, record
               >
                 <p className="font-bold text-slate-900">{topic.title}</p>
                 <p className="text-xs text-slate-700 mt-1">
-                  Avg Score: {topic.avg}% • Retries: {topic.wrong}
+                  Average {topic.avg}%, {topic.wrong} extra tries
                 </p>
               </div>
             ))}

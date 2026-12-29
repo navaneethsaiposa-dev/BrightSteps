@@ -1,537 +1,333 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  Gamepad2,
-  Volume2,
-} from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, Volume2 } from 'lucide-react';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import { useApp } from '../../context/AppContext';
-import { MODULE_METADATA } from '../../data/seedLessons';
+import { buildCustomActivity, MODULE_METADATA } from '../../data/seedLessons';
 import { audioService } from '../../services/audioService';
-import { MascotBanner } from '../common/MascotBanner';
-import { VisualIllustration } from '../common/VisualIllustration';
-import { GameEngine } from '../games/GameEngine';
+import { completedLessonIds } from '../../services/progress';
+import { Lesson } from '../../types/database';
+import { Sunny } from '../common/Sunny';
+import { Picture, VisualIllustration } from '../common/VisualIllustration';
+import { LessonGame, pickPairs } from '../games/LessonGame';
+
+type Mode = 'learn' | 'quiz' | 'match';
+
+/** The subject as a path of stepping stones: done stones are filled in, Sunny marks this one. */
+const StepPath: React.FC<{
+  lessons: Lesson[];
+  index: number;
+  done: Set<string>;
+  colour: string;
+  onPick: (i: number) => void;
+}> = ({ lessons, index, done, colour, onPick }) => {
+  const box = useRef<HTMLDivElement>(null);
+  const current = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // Scroll only the path, never the page
+    const el = current.current;
+    if (el && box.current) {
+      box.current.scrollTo({ left: el.offsetLeft - box.current.clientWidth / 2 + el.clientWidth / 2, behavior: 'smooth' });
+    }
+  }, [index, lessons]);
+
+  return (
+    <div ref={box} className="relative overflow-x-auto pt-11 pb-5 -mx-4 px-4">
+      <ol className="flex w-max mx-auto">
+        {lessons.map((l, i) => {
+          const isDone = done.has(l.id);
+          const isNow = i === index;
+          const short = l.lesson_content.primaryLabel.length <= 2;
+          return (
+            <li key={l.id} className="flex items-center" style={{ transform: `translateY(${Math.sin(i * 1.1) * 9}px)` }}>
+              {i > 0 && (
+                <span
+                  className="w-4 sm:w-6 h-1.5 rounded-full"
+                  style={{ backgroundColor: done.has(lessons[i - 1].id) ? colour : 'var(--color-slate-300)' }}
+                />
+              )}
+              <button
+                type="button"
+                ref={isNow ? current : undefined}
+                onClick={() => onPick(i)}
+                aria-current={isNow ? 'step' : undefined}
+                aria-label={`${l.title}${isDone ? ', done' : ''}`}
+                title={l.title}
+                style={
+                  isDone
+                    ? { backgroundColor: colour, borderColor: colour, color: '#fff' }
+                    : isNow
+                      ? { borderColor: colour }
+                      : undefined
+                }
+                className={`relative w-14 h-14 rounded-full border-4 font-extrabold text-xl flex items-center justify-center cursor-pointer ${
+                  isDone ? '' : 'bg-white text-slate-800 border-slate-300'
+                }`}
+              >
+                {isNow && <Sunny className="absolute -top-11 w-11 h-11" />}
+                {short ? (
+                  l.lesson_content.primaryLabel
+                ) : l.lesson_content.colourHex ? (
+                  <span
+                    className="w-8 h-8 rounded-full border-2 border-white"
+                    style={{ backgroundColor: l.lesson_content.colourHex }}
+                  />
+                ) : ['circle', 'square', 'rectangle', 'triangle', 'star', 'oval'].includes(l.lesson_content.visualKey) ? (
+                  <span className="scale-[.6]">
+                    <VisualIllustration visualKey={l.lesson_content.visualKey} size="sm" />
+                  </span>
+                ) : (
+                  <Picture name={l.lesson_content.visualKey} className="w-8 h-8" />
+                )}
+                {isDone && !short && (
+                  <span className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-emerald-700 text-white flex items-center justify-center">
+                    <Check className="w-4 h-4" />
+                  </span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+};
 
 export const ModuleWorkspace: React.FC = () => {
-  const {
-    selectedCategory,
-    setScreen,
-    lessons,
-    activities,
-    records,
-    activeStudent,
-    setActivityUndoRedo,
-  } = useApp();
+  const { selectedCategory, startLessonId, setStartLessonId, setScreen, lessons, activities, records, activeStudent } =
+    useApp();
   const { speak } = useAccessibility();
-
   const meta = MODULE_METADATA[selectedCategory];
 
-  const categoryLessons = useMemo(
+  const subjectLessons = useMemo(
     () =>
       lessons
         .filter((l) => l.category === selectedCategory && l.is_enabled)
         .sort((a, b) => a.order_index - b.order_index),
     [lessons, selectedCategory]
   );
+  const done = useMemo(
+    () => completedLessonIds(records.filter((r) => r.student_id === activeStudent?.id)),
+    [records, activeStudent]
+  );
+  const [group, setGroup] = useState('All');
+  const shown = group === 'All' ? subjectLessons : subjectLessons.filter((l) => l.sub_category === group);
+  const groups = useMemo(
+    () => (selectedCategory === 'objects' ? ['All', ...new Set(subjectLessons.map((l) => l.sub_category || 'More'))] : []),
+    [selectedCategory, subjectLessons]
+  );
 
-  const [lessonIdx, setLessonIdx] = useState(0);
-  const [mode, setMode] = useState<'learn' | 'practice'>('learn');
-  const [dailyStepIdx, setDailyStepIdx] = useState(0);
-  const [objectSubFilter, setObjectSubFilter] = useState<string>('All');
-  const [navUndoStack, setNavUndoStack] = useState<Array<{ lessonIdx: number; dailyStepIdx: number }>>([]);
-  const [navRedoStack, setNavRedoStack] = useState<Array<{ lessonIdx: number; dailyStepIdx: number }>>([]);
-
-  const filteredLessons = useMemo(() => {
-    if (selectedCategory === 'objects' && objectSubFilter !== 'All') {
-      return categoryLessons.filter((l) => l.sub_category === objectSubFilter);
-    }
-    return categoryLessons;
-  }, [categoryLessons, selectedCategory, objectSubFilter]);
-
-  const currentLesson = filteredLessons[lessonIdx] || filteredLessons[0];
-
-  // Pick appropriate activity for current lesson & student difficulty
-  const currentActivity = useMemo(() => {
-    if (!currentLesson) return null;
-    const lessonActs = activities.filter(
-      (a) => a.lesson_id === currentLesson.id && a.is_enabled
-    );
-    if (lessonActs.length === 0) return null;
-    const studentLevel = activeStudent?.learning_level || 'beginner';
-    if (studentLevel === 'advanced' && lessonActs.length > 1) {
-      return lessonActs[lessonActs.length - 1];
-    }
-    return lessonActs[0];
-  }, [activities, currentLesson, activeStudent]);
-
-  const completedLessonIds = useMemo(() => {
-    if (!activeStudent) return new Set<string>();
-    return new Set(
-      records
-        .filter((r) => r.student_id === activeStudent.id && r.completion_status === 'completed')
-        .map((r) => r.lesson_id)
-    );
-  }, [records, activeStudent]);
+  const [index, setIndex] = useState(() => {
+    const wanted = subjectLessons.findIndex((l) => l.id === startLessonId);
+    return Math.max(0, wanted >= 0 ? wanted : subjectLessons.findIndex((l) => !done.has(l.id)));
+  });
+  const [mode, setMode] = useState<Mode>('learn');
+  const [step, setStep] = useState(0);
 
   useEffect(() => {
-    setLessonIdx(0);
-    setMode('learn');
-    setDailyStepIdx(0);
-    setObjectSubFilter('All');
-    setNavUndoStack([]);
-    setNavRedoStack([]);
-  }, [selectedCategory]);
+    setStartLessonId(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const navigateLearnState = useCallback(
-    (nextLessonIdx: number, nextStepIdx = 0) => {
-      setNavUndoStack((prev) => [...prev, { lessonIdx, dailyStepIdx }]);
-      setNavRedoStack([]);
-      setLessonIdx(nextLessonIdx);
-      setDailyStepIdx(nextStepIdx);
-    },
-    [lessonIdx, dailyStepIdx]
+  const lesson = shown[Math.min(index, shown.length - 1)] as Lesson | undefined;
+  const steps = lesson?.lesson_content.steps || [];
+  const level = activeStudent?.learning_level || 'beginner';
+
+  const activity = useMemo(() => {
+    if (!lesson) return null;
+    const own = activities.filter((a) => a.lesson_id === lesson.id);
+    if (own.length === 0) return buildCustomActivity(lesson, lessons);
+    const enabled = own.filter((a) => a.is_enabled);
+    return (level === 'advanced' ? enabled[enabled.length - 1] : enabled[0]) || null;
+  }, [activities, lesson, lessons, level]);
+
+  const canMatch = Boolean(
+    lesson && activity && selectedCategory !== 'daily_life' && pickPairs(lesson, subjectLessons).length === 3
   );
 
   useEffect(() => {
-    if (mode !== 'learn') return;
-    setActivityUndoRedo({
-      canUndo: navUndoStack.length > 0,
-      canRedo: navRedoStack.length > 0,
-      undo: () => {
-        if (navUndoStack.length === 0) return;
-        const prev = navUndoStack[navUndoStack.length - 1];
-        setNavRedoStack((r) => [...r, { lessonIdx, dailyStepIdx }]);
-        setNavUndoStack((u) => u.slice(0, -1));
-        setLessonIdx(prev.lessonIdx);
-        setDailyStepIdx(prev.dailyStepIdx);
-      },
-      redo: () => {
-        if (navRedoStack.length === 0) return;
-        const next = navRedoStack[navRedoStack.length - 1];
-        setNavUndoStack((u) => [...u, { lessonIdx, dailyStepIdx }]);
-        setNavRedoStack((r) => r.slice(0, -1));
-        setLessonIdx(next.lessonIdx);
-        setDailyStepIdx(next.dailyStepIdx);
-      },
-      undoLabel: 'Previous lesson step',
-      redoLabel: 'Next lesson step',
-    });
-    return () => {
-      if (mode === 'learn') {
-        setActivityUndoRedo(null);
-      }
-    };
-  }, [mode, navUndoStack, navRedoStack, lessonIdx, dailyStepIdx, setActivityUndoRedo]);
-
-  useEffect(() => {
-    setDailyStepIdx(0);
-    if (currentLesson && mode === 'learn') {
-      speak(currentLesson.audio_reference);
-    }
+    if (!lesson || mode !== 'learn') return;
+    speak(steps.length > 0 ? steps[step]?.audioText || lesson.audio_reference : lesson.audio_reference);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentLesson?.id, mode]);
+  }, [lesson?.id, mode, step]);
 
-  if (!currentLesson) {
+  const go = (i: number) => {
+    audioService.playTap();
+    setIndex(i);
+    setStep(0);
+    setMode('learn');
+  };
+
+  const back = (
+    <button
+      type="button"
+      onClick={() => setScreen('student_dashboard')}
+      className="touch-target pr-4 font-bold text-sky-700 hover:underline flex items-center gap-2 cursor-pointer"
+    >
+      <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+      All subjects
+    </button>
+  );
+
+  if (!lesson) {
     return (
-      <div className="max-w-4xl mx-auto p-6 text-center space-y-4">
-        <p className="text-xl font-bold">No enabled lessons in this module yet.</p>
-        <button
-          type="button"
-          onClick={() => setScreen('student_dashboard')}
-          className="touch-target px-6 py-3 rounded-2xl bg-sky-600 text-white font-bold"
-        >
-          Back to Dashboard
-        </button>
+      <div className="max-w-xl mx-auto px-4 py-12 text-center space-y-5">
+        <p className="text-2xl font-extrabold">There are no lessons here right now.</p>
+        <div className="flex justify-center">{back}</div>
       </div>
     );
   }
 
-  const dailySteps = currentLesson.lesson_content.steps || [];
-  const activeStep = dailySteps[dailyStepIdx];
-
-  const handleNextLesson = () => {
-    audioService.playTap();
-    setMode('learn');
-    navigateLearnState((lessonIdx + 1) % filteredLessons.length, 0);
-  };
-
-  const handlePrevLesson = () => {
-    audioService.playTap();
-    setMode('learn');
-    navigateLearnState((lessonIdx - 1 + filteredLessons.length) % filteredLessons.length, 0);
-  };
-
-  const objectCategories = [
-    'All',
-    'Fruits',
-    'Vegetables',
-    'Animals',
-    'Vehicles',
-    'Household objects',
-    'School objects',
-  ];
+  const content = lesson.lesson_content;
+  const inSteps = steps.length > 0;
+  const lastStep = !inSteps || step === steps.length - 1;
+  const heading = inSteps ? steps[step].title : lesson.title;
+  const text = inSteps ? steps[step].instruction : content.oneLineExplanation || lesson.description;
+  const audio = inSteps ? steps[step].audioText : lesson.audio_reference;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-      {/* Header Navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => setScreen('student_dashboard')}
-          className="touch-target px-5 py-3 rounded-2xl bg-white border-2 border-slate-300 hover:bg-slate-50 font-extrabold flex items-center gap-2 cursor-pointer"
-        >
-          <ArrowLeft className="w-5 h-5" />
-          All Subjects
-        </button>
-
-        <div className="text-center">
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900">{meta.title}</h1>
-          <p className="text-sm font-bold text-slate-600">
-            Lesson {lessonIdx + 1} of {filteredLessons.length}
-          </p>
-        </div>
-
-        {/* Learn / Play Switch */}
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              audioService.playTap();
-              setMode('learn');
-            }}
-            className={`touch-target px-4 py-3 rounded-2xl font-extrabold flex items-center gap-2 border-2 cursor-pointer ${
-              mode === 'learn'
-                ? 'bg-sky-600 text-white border-sky-700'
-                : 'bg-white text-slate-800 border-slate-300'
-            }`}
-          >
-            <BookOpen className="w-5 h-5" />
-            Learn
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              audioService.playTap();
-              setMode('practice');
-            }}
-            className={`touch-target px-4 py-3 rounded-2xl font-extrabold flex items-center gap-2 border-2 cursor-pointer ${
-              mode === 'practice'
-                ? 'bg-emerald-600 text-white border-emerald-700'
-                : 'bg-white text-slate-800 border-slate-300'
-            }`}
-          >
-            <Gamepad2 className="w-5 h-5" />
-            Play Quiz
-          </button>
-        </div>
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {back}
+        <h1 className="text-2xl sm:text-3xl font-extrabold">{meta.title}</h1>
       </div>
 
-      {/* Category Sub-filter for Everyday Objects */}
-      {selectedCategory === 'objects' && (
-        <div className="flex flex-wrap gap-2 justify-center">
-          {objectCategories.map((sub) => (
+      {groups.length > 2 && (
+        <div className="flex gap-2 overflow-x-auto py-1">
+          {groups.map((g) => (
             <button
-              key={sub}
+              key={g}
               type="button"
+              aria-pressed={group === g}
               onClick={() => {
-                setObjectSubFilter(sub);
-                setLessonIdx(0);
+                setGroup(g);
+                go(0);
               }}
-              className={`touch-target px-3.5 py-2 rounded-2xl text-sm font-bold border-2 cursor-pointer ${
-                objectSubFilter === sub
-                  ? 'bg-pink-600 text-white border-pink-700'
-                  : 'bg-white text-slate-700 border-slate-200'
+              className={`touch-target shrink-0 px-4 rounded-full font-bold cursor-pointer ${
+                group === g ? 'bg-slate-900 text-white' : 'bg-white text-slate-800 border border-slate-300'
               }`}
             >
-              {sub}
+              {g}
             </button>
           ))}
         </div>
       )}
 
-      {/* Quick Lesson Selector Strip (for Alphabets A-Z / Numbers 1-20 / etc.) */}
-      <div className="flex gap-2 overflow-x-auto pb-2">
-        {filteredLessons.map((item, idx) => {
-          const isCurrent = idx === lessonIdx;
-          const isDone = completedLessonIds.has(item.id);
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                audioService.playTap();
-                navigateLearnState(idx, 0);
-                setMode('learn');
-              }}
-              className={`touch-target px-3.5 py-2 rounded-2xl font-extrabold text-sm shrink-0 border-2 flex items-center gap-1.5 cursor-pointer ${
-                isCurrent
-                  ? 'bg-sky-600 text-white border-sky-700 shadow-sm'
-                  : isDone
-                    ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
-                    : 'bg-white text-slate-700 border-slate-200'
-              }`}
-            >
-              {isDone && <CheckCircle2 className="w-4 h-4 shrink-0" />}
-              <span className="whitespace-nowrap">
-                {selectedCategory === 'alphabets' || selectedCategory === 'numbers'
-                  ? item.lesson_content.primaryLabel
-                  : item.title}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <StepPath lessons={shown} index={Math.min(index, shown.length - 1)} done={done} colour={meta.accentColor} onPick={go} />
 
-      {/* LEARN MODE OR PRACTICE MODE */}
-      {mode === 'learn' ? (
-        <div className="space-y-5">
-          <MascotBanner message="Let's learn together! Tap the speaker button to hear it." compact />
-
-          {/* Daily-Life Step-by-Step View */}
-          {selectedCategory === 'daily_life' && activeStep ? (
-            <div className="bs-surface bg-white rounded-3xl border-2 border-slate-200 p-6 sm:p-8 shadow-md space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <span className="inline-block px-3 py-1 rounded-full bg-cyan-100 text-cyan-900 text-xs font-extrabold uppercase">
-                    Step {activeStep.stepNumber} of {dailySteps.length}
-                  </span>
-                  <h2 className="text-2xl sm:text-3xl font-black mt-2">
-                    {currentLesson.title}: {activeStep.title}
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => speak(activeStep.audioText, true)}
-                  className="touch-target px-5 py-3 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold flex items-center gap-2 cursor-pointer"
-                >
-                  <Volume2 className="w-6 h-6" />
-                  Hear Step
-                </button>
-              </div>
-
-              <div className="flex flex-col items-center text-center gap-5 py-4">
-                <VisualIllustration
-                  visualKey={activeStep.visualKey}
-                  size="xl"
-                  label={activeStep.title}
-                />
-                <p className="text-xl sm:text-2xl font-extrabold text-slate-800 max-w-xl">
-                  {activeStep.instruction}
-                </p>
-              </div>
-
-              {/* Step progress dots */}
-              <div className="flex items-center justify-center gap-2">
-                {dailySteps.map((st, idx) => (
-                  <button
-                    key={st.stepNumber}
-                    type="button"
-                    onClick={() => {
-                      navigateLearnState(lessonIdx, idx);
-                      speak(st.audioText);
-                    }}
-                    className={`w-10 h-10 rounded-full font-extrabold border-2 cursor-pointer ${
-                      idx === dailyStepIdx
-                        ? 'bg-sky-600 text-white border-sky-700'
-                        : 'bg-slate-100 text-slate-700 border-slate-300'
-                    }`}
-                    aria-label={`Go to step ${st.stepNumber}`}
-                  >
-                    {st.stepNumber}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const prev = Math.max(0, dailyStepIdx - 1);
-                    navigateLearnState(lessonIdx, prev);
-                    speak(dailySteps[prev].audioText);
-                  }}
-                  disabled={dailyStepIdx === 0}
-                  className="touch-target px-6 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 font-extrabold flex items-center gap-2 cursor-pointer"
-                >
-                  <ArrowLeft className="w-5 h-5" />
-                  Previous Step
-                </button>
-
-                {dailyStepIdx < dailySteps.length - 1 ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = dailyStepIdx + 1;
-                      navigateLearnState(lessonIdx, next);
-                      speak(dailySteps[next].audioText);
-                    }}
-                    className="touch-target px-6 py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold flex items-center gap-2 cursor-pointer"
-                  >
-                    Next Step
-                    <ArrowRight className="w-5 h-5" />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setMode('practice')}
-                    className="touch-target px-7 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-lg flex items-center gap-2 shadow-md cursor-pointer"
-                  >
-                    <Gamepad2 className="w-6 h-6" />
-                    Play Order Game!
-                  </button>
-                )}
-              </div>
-            </div>
-          ) : (
-            /* Standard Visual Lesson Card (Alphabets, Numbers, Shapes, Colours, Objects) */
-            <div className="bs-surface bg-white rounded-3xl border-2 border-slate-200 p-6 sm:p-10 shadow-md">
-              <div className="flex flex-col items-center text-center space-y-6">
-                {/* Large Primary Display */}
-                {selectedCategory === 'alphabets' && (
-                  <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-10">
-                    <button
-                      type="button"
-                      onClick={() => speak(currentLesson.audio_reference, true)}
-                      className="w-40 h-40 sm:w-48 sm:h-48 rounded-3xl bg-sky-100 border-4 border-sky-400 flex items-center justify-center shadow-md hover:bg-sky-200 cursor-pointer"
-                      aria-label={`Hear letter ${currentLesson.lesson_content.primaryLabel}`}
-                    >
-                      <span className="text-7xl sm:text-8xl font-black text-sky-800">
-                        {currentLesson.lesson_content.primaryLabel}
-                      </span>
-                    </button>
-                    <VisualIllustration
-                      visualKey={currentLesson.lesson_content.visualKey}
-                      size="xl"
-                      label={currentLesson.lesson_content.secondaryLabel}
-                    />
-                  </div>
-                )}
-
-                {selectedCategory === 'numbers' && (
-                  <div className="space-y-5 w-full">
-                    <button
-                      type="button"
-                      onClick={() => speak(currentLesson.audio_reference, true)}
-                      className="mx-auto w-36 h-36 rounded-3xl bg-emerald-100 border-4 border-emerald-400 flex flex-col items-center justify-center shadow-md hover:bg-emerald-200 cursor-pointer"
-                      aria-label={`Hear number ${currentLesson.lesson_content.primaryLabel}`}
-                    >
-                      <span className="text-6xl font-black text-emerald-800">
-                        {currentLesson.lesson_content.primaryLabel}
-                      </span>
-                      <span className="text-base font-extrabold text-emerald-900">
-                        {currentLesson.lesson_content.secondaryLabel}
-                      </span>
-                    </button>
-
-                    <div className="p-4 rounded-3xl bg-emerald-50 border-2 border-emerald-200 flex flex-wrap justify-center gap-2.5 max-w-2xl mx-auto">
-                      {Array.from(
-                        { length: currentLesson.lesson_content.numericValue || 1 },
-                        (_, idx) => (
-                          <VisualIllustration
-                            key={idx}
-                            visualKey={currentLesson.lesson_content.visualKey}
-                            size="sm"
-                          />
-                        )
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {(selectedCategory === 'shapes' ||
-                  selectedCategory === 'colours' ||
-                  selectedCategory === 'objects') && (
-                  <VisualIllustration
-                    visualKey={currentLesson.lesson_content.visualKey}
-                    colourHex={currentLesson.lesson_content.colourHex}
-                    size="xl"
-                    label={currentLesson.title}
-                  />
-                )}
-
-                <div className="space-y-2">
-                  <h2 className="text-3xl sm:text-4xl font-black text-slate-900">
-                    {currentLesson.title}
-                  </h2>
-                  {currentLesson.lesson_content.secondaryLabel &&
-                    selectedCategory !== 'numbers' && (
-                      <p className="text-lg font-extrabold text-sky-700">
-                        {currentLesson.lesson_content.secondaryLabel}
-                      </p>
-                    )}
-                  <p className="text-lg font-semibold text-slate-600 max-w-xl">
-                    {currentLesson.lesson_content.oneLineExplanation || currentLesson.description}
-                  </p>
-                </div>
-
-                {/* Audio + Action Buttons */}
-                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => speak(currentLesson.audio_reference, true)}
-                    className="touch-target px-6 py-4 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-lg flex items-center gap-2 shadow-sm cursor-pointer"
-                  >
-                    <Volume2 className="w-6 h-6" />
-                    Hear Lesson
-                  </button>
-
-                  {currentActivity && (
-                    <button
-                      type="button"
-                      onClick={() => setMode('practice')}
-                      className="touch-target px-7 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-lg flex items-center gap-2 shadow-md cursor-pointer"
-                    >
-                      <Gamepad2 className="w-6 h-6" />
-                      Practice Activity
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Previous / Next Lesson Controls */}
-              <div className="flex items-center justify-between mt-8 pt-5 border-t-2 border-slate-100">
-                <button
-                  type="button"
-                  onClick={handlePrevLesson}
-                  className="touch-target px-5 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 font-extrabold flex items-center gap-2 cursor-pointer"
-                >
-                  <ArrowLeft className="w-5 h-5" />
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNextLesson}
-                  className="touch-target px-5 py-3.5 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-900 font-extrabold flex items-center gap-2 cursor-pointer"
-                >
-                  Next
-                  <ArrowRight className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      ) : currentActivity ? (
-        <GameEngine
-          lesson={currentLesson}
-          activity={currentActivity}
-          allCategoryLessons={categoryLessons}
-          onCompleted={handleNextLesson}
-          onRepeatLesson={() => setMode('learn')}
+      {mode !== 'learn' && activity ? (
+        <LessonGame
+          key={`${lesson.id}-${mode}`}
+          lesson={lesson}
+          activity={activity}
+          pool={subjectLessons}
+          level={level}
+          mode={mode}
+          onNext={() => go((index + 1) % shown.length)}
         />
       ) : (
-        <div className="bs-surface bg-white rounded-3xl border-2 border-slate-200 p-8 text-center space-y-4">
-          <p className="text-xl font-bold">Practice activity for this lesson is currently paused by your teacher.</p>
-          <button
-            type="button"
-            onClick={handleNextLesson}
-            className="touch-target px-6 py-3 rounded-2xl bg-sky-600 text-white font-bold"
+        <article className="panel overflow-hidden">
+          <div
+            className="px-5 py-8 sm:py-10 flex flex-wrap items-center justify-center gap-5 sm:gap-8"
+            style={{ backgroundColor: meta.accentColor, color: '#fff' }}
           >
-            Next Lesson
-          </button>
-        </div>
+            {selectedCategory === 'alphabets' && content.primaryLabel.length <= 2 && (
+              <span className="font-extrabold text-[8rem] sm:text-[11rem] leading-none pt-6">
+                {content.primaryLabel}
+                <span className="text-[.75em]">{content.primaryLabel.toLowerCase()}</span>
+              </span>
+            )}
+            {selectedCategory === 'numbers' && content.numericValue ? (
+              <>
+                <span className="font-extrabold text-[8rem] sm:text-[11rem] leading-none pt-6">
+                  {content.primaryLabel}
+                </span>
+                <span className="rounded-3xl bg-white p-4 flex flex-wrap justify-center gap-2 max-w-md">
+                  {Array.from({ length: content.numericValue }, (_, i) => (
+                    <Picture key={i} name={content.visualKey} className="w-10 h-10 sm:w-12 sm:h-12" />
+                  ))}
+                </span>
+              </>
+            ) : (
+              <VisualIllustration
+                visualKey={inSteps ? steps[step].visualKey : content.visualKey}
+                colourHex={inSteps ? undefined : content.colourHex}
+                size="xl"
+              />
+            )}
+          </div>
+
+          <div className="p-5 sm:p-8 space-y-6 text-center">
+            {inSteps && (
+              <div className="flex justify-center gap-2" role="img" aria-label={`Step ${step + 1} of ${steps.length}`}>
+                {steps.map((st, i) => (
+                  <span
+                    key={st.stepNumber}
+                    className="h-3 w-10 rounded-full"
+                    style={{ backgroundColor: i <= step ? meta.accentColor : 'var(--color-slate-200)' }}
+                  />
+                ))}
+              </div>
+            )}
+            <div className="space-y-2">
+              {inSteps && <p className="text-lg text-slate-600">{lesson.title}</p>}
+              <h2 className="text-3xl sm:text-5xl font-extrabold">{heading}</h2>
+              <p className="text-xl text-slate-700 max-w-xl mx-auto">{text}</p>
+            </div>
+
+            <div className="flex flex-wrap justify-center gap-4">
+              <button
+                type="button"
+                onClick={() => speak(audio, true)}
+                className="btn-step btn-plain px-6 text-xl flex items-center gap-2"
+              >
+                <Volume2 className="w-6 h-6" aria-hidden="true" />
+                Listen
+              </button>
+              {!lastStep && (
+                <button
+                  type="button"
+                  onClick={() => setStep(step + 1)}
+                  className="btn-step px-8 text-xl flex items-center gap-2"
+                >
+                  Next
+                  <ArrowRight className="w-6 h-6" aria-hidden="true" />
+                </button>
+              )}
+              {lastStep && activity && (
+                <button type="button" onClick={() => setMode('quiz')} className="btn-step btn-sun px-8 text-xl">
+                  Play
+                </button>
+              )}
+              {lastStep && canMatch && (
+                <button type="button" onClick={() => setMode('match')} className="btn-step px-7 text-xl">
+                  Find pairs
+                </button>
+              )}
+            </div>
+            {!activity && <p className="text-slate-600">Your teacher paused the game for this lesson.</p>}
+
+            <div className="flex justify-between pt-4 border-t border-slate-200">
+              <button
+                type="button"
+                disabled={index === 0 && step === 0}
+                onClick={() => (step > 0 ? setStep(step - 1) : go(index - 1))}
+                className="touch-target pr-4 font-bold text-slate-700 disabled:opacity-35 flex items-center gap-2 cursor-pointer disabled:cursor-default"
+              >
+                <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+                Back
+              </button>
+              <button
+                type="button"
+                disabled={index >= shown.length - 1}
+                onClick={() => go(index + 1)}
+                className="touch-target pl-4 font-bold text-slate-700 disabled:opacity-35 flex items-center gap-2 cursor-pointer disabled:cursor-default"
+              >
+                Skip to next lesson
+                <ArrowRight className="w-5 h-5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </article>
       )}
     </div>
   );

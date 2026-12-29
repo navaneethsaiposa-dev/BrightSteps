@@ -9,7 +9,14 @@ import {
   UserProfile,
   UserRole,
 } from '../types/database';
-import { ensureSeeded, readStorage, STORAGE_KEYS, writeStorage } from './dataService';
+import {
+  ensureSeeded,
+  readCloudCache,
+  readStorage,
+  STORAGE_KEYS,
+  writeCloudCache,
+  writeStorage,
+} from './dataService';
 import { checkPassword, normalizeEmail, normalizePhone, validateEmail } from './validation';
 
 /**
@@ -299,7 +306,12 @@ export const authService = {
     ensureSeeded();
     if (!supabase) return readStorage<UserProfile | null>(STORAGE_KEYS.SESSION_USER, null);
     const user = await cloudProfile(supabase);
-    return user && nextStepFor(user) === 'enter' ? user : null;
+    if (user && nextStepFor(user) === 'enter') {
+      writeCloudCache('user', user);
+      return user;
+    }
+    // Without internet, carry on as the person who was already signed in on this device
+    return navigator.onLine ? null : readCloudCache<UserProfile>('user');
   },
 
   async register(input: RegistrationInput): Promise<AuthResult> {
@@ -577,6 +589,7 @@ export const authService = {
   async signOut(): Promise<void> {
     if (supabase) await supabase.auth.signOut();
     localStorage.removeItem(STORAGE_KEYS.SESSION_USER);
+    localStorage.removeItem(STORAGE_KEYS.CLOUD_CACHE);
   },
 
   async requestPasswordReset(rawEmail: string): Promise<AuthResult> {

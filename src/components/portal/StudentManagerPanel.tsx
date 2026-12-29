@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import {
   Check,
   Edit3,
-  Plus,
+  Play,
   Sliders,
   Trash2,
   UserPlus,
@@ -42,6 +42,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
     assignModules,
     selectActiveStudent,
     setScreen,
+    attempt,
   } = useApp();
 
   const [showForm, setShowForm] = useState(false);
@@ -111,7 +112,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
     }
 
     if (editingStudent) {
-      await updateStudentProfile(
+      const saved = await attempt(() => updateStudentProfile(
         {
           ...editingStudent,
           name: name.trim(),
@@ -125,7 +126,8 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
           adaptive_enabled: adaptiveEnabled,
           login_email: trimmedLoginEmail,
         }
-      );
+      ));
+      if (!saved) return;
       setStatusMessage(`Updated profile for "${name.trim()}".`);
     } else {
       const res = await createStudentProfile(
@@ -205,7 +207,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
       {showForm && isTeacher && (
         <form
           onSubmit={handleSave}
-          className="bs-surface bg-white rounded-3xl border-2 border-sky-200 p-6 shadow-md space-y-5"
+          className="panel p-6 space-y-5"
         >
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-extrabold text-slate-900">
@@ -222,7 +224,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+              <label className="block text-xs font-bold text-slate-700 mb-1">
                 Student Name *
               </label>
               <input
@@ -236,7 +238,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+              <label className="block text-xs font-bold text-slate-700 mb-1">
                 Age Group
               </label>
               <select
@@ -253,7 +255,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+              <label className="block text-xs font-bold text-slate-700 mb-1">
                 Difficulty / Support Level
               </label>
               <select
@@ -268,7 +270,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+              <label className="block text-xs font-bold text-slate-700 mb-1">
                 Parent / Caregiver Contact (Email)
               </label>
               <input
@@ -282,7 +284,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+              <label className="block text-xs font-bold text-slate-700 mb-1">
                 Learning Support Notes
               </label>
               <input
@@ -295,7 +297,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+              <label className="block text-xs font-bold text-slate-700 mb-1">
                 Student Login Email (Optional)
               </label>
               <input
@@ -325,7 +327,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
 
           {/* Avatar Picker */}
           <div>
-            <p className="text-xs font-bold text-slate-700 uppercase mb-2">Friendly Avatar</p>
+            <p className="text-xs font-bold text-slate-700 mb-2">Friendly Avatar</p>
             <div className="flex flex-wrap gap-2">
               {AVATARS.map((av) => (
                 <button
@@ -345,7 +347,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
           {/* Preferred & Assigned Modules */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <p className="text-xs font-bold text-slate-700 uppercase mb-2">
+              <p className="text-xs font-bold text-slate-700 mb-2">
                 Preferred Activities
               </p>
               <div className="flex flex-wrap gap-2">
@@ -367,7 +369,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
             </div>
 
             <div>
-              <p className="text-xs font-bold text-slate-700 uppercase mb-2">
+              <p className="text-xs font-bold text-slate-700 mb-2">
                 Assigned Learning Modules
               </p>
               <div className="flex flex-wrap gap-2">
@@ -401,12 +403,20 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
 
           <button
             type="submit"
-            className="touch-target px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold flex items-center gap-2 cursor-pointer"
+            className="touch-target px-6 py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold flex items-center gap-2 cursor-pointer"
           >
             <Check className="w-5 h-5" />
             {editingStudent ? 'Save Student Changes' : 'Create Student Profile'}
           </button>
         </form>
+      )}
+
+      {students.length === 0 && (
+        <p className="panel p-8 text-center text-slate-700">
+          {isTeacher
+            ? 'No students yet. Add one here, or ask the admin to give you students who registered.'
+            : 'No child is linked yet. When your child registers as a student and names your email, they appear here after you enter the code.'}
+        </p>
       )}
 
       {/* Student Cards */}
@@ -421,7 +431,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
           return (
             <div
               key={s.id}
-              className="bs-surface bg-white rounded-3xl border border-slate-200 p-5 shadow-xs space-y-4"
+              className="panel p-5 space-y-4"
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3.5">
@@ -430,7 +440,7 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-lg font-extrabold text-slate-900">{s.name}</h3>
                       {s.is_demo && (
-                        <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-bold">
                           Sample Account
                         </span>
                       )}
@@ -465,7 +475,11 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
                     {!s.is_demo && !s.user_id && (
                       <button
                         type="button"
-                        onClick={() => deleteStudentProfile(s.id)}
+                        onClick={() => {
+                          if (window.confirm(`Remove ${s.name} and all of their progress?`)) {
+                            attempt(() => deleteStudentProfile(s.id));
+                          }
+                        }}
                         className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 cursor-pointer"
                         aria-label={`Remove ${s.name}`}
                       >
@@ -492,10 +506,12 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
                       aria-label={`Set difficulty for ${s.name}`}
                       value={s.learning_level}
                       onChange={(e) =>
-                        updateStudentDifficulty(
-                          s.id,
-                          e.target.value as DifficultyLevel,
-                          s.adaptive_enabled
+                        attempt(() =>
+                          updateStudentDifficulty(
+                            s.id,
+                            e.target.value as DifficultyLevel,
+                            s.adaptive_enabled
+                          )
                         )
                       }
                       className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-bold capitalize"
@@ -515,7 +531,9 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
                       type="checkbox"
                       checked={s.adaptive_enabled}
                       onChange={(e) =>
-                        updateStudentDifficulty(s.id, s.learning_level, e.target.checked)
+                        attempt(() =>
+                          updateStudentDifficulty(s.id, s.learning_level, e.target.checked)
+                        )
                       }
                       className="w-4 h-4 accent-sky-600"
                     />
@@ -539,9 +557,9 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
                           const next = active
                             ? s.assigned_modules.filter((m) => m !== cat)
                             : [...s.assigned_modules, cat];
-                          assignModules(s.id, next);
+                          attempt(() => assignModules(s.id, next));
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer disabled:cursor-default ${
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer disabled:cursor-default ${
                           active
                             ? 'bg-sky-50 text-sky-900 border-sky-300'
                             : 'bg-slate-100 text-slate-400 border-slate-200 line-through'
@@ -561,10 +579,10 @@ export const StudentManagerPanel: React.FC<StudentManagerPanelProps> = ({
                     selectActiveStudent(s.id);
                     setScreen('student_dashboard');
                   }}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Plus className="w-4 h-4" />
-                  Launch Student View as {s.name}
+                  <Play className="w-4 h-4" />
+                  Learn as {s.name}
                 </button>
               </div>
             </div>

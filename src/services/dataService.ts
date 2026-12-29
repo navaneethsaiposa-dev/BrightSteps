@@ -9,11 +9,10 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
   AccessibilitySettings,
   Activity,
-  DifficultyLevel,
   LearningRecord,
   Lesson,
-  ModuleCategory,
   Reward,
+  StudentMessage,
   StudentProfile,
   UserProfile,
 } from '../types/database';
@@ -28,6 +27,9 @@ export const STORAGE_KEYS = {
   SESSION_USER: 'bs_session_user_v1',
   ACTIVE_STUDENT_ID: 'bs_active_student_v1',
   ACCESSIBILITY: 'bs_accessibility_v1',
+  MESSAGES: 'bs_messages_v1',
+  OUTBOX: 'bs_outbox_v1',
+  CLOUD_CACHE: 'bs_cloud_cache_v1',
 };
 
 export function readStorage<T>(key: string, fallback: T): T {
@@ -84,7 +86,75 @@ export const DEFAULT_ACCESSIBILITY: AccessibilitySettings = {
   backgroundMusicEnabled: false,
 };
 
+// ---------------------------------------------------------------- offline support (cloud mode)
+// The last data seen is kept so learning works without internet, and new results wait in an
+// outbox until the connection returns.
+
+interface OutboxItem {
+  userId: string;
+  table: 'learning_records' | 'rewards' | 'students';
+  row: { id: string };
+}
+
+/** True when the request never reached the server, as opposed to being refused by it. */
+function isNetworkError(error: { message?: string } | null): boolean {
+  if (!error) return false;
+  return !navigator.onLine || /fetch|network|load failed/i.test(error.message || '');
+}
+
+export function readCloudCache<T>(name: string): T | null {
+  return readStorage<Record<string, T>>(STORAGE_KEYS.CLOUD_CACHE, {})[name] ?? null;
+}
+
+export function writeCloudCache<T>(name: string, value: T): void {
+  // After sign-out nothing about a child may be written back to this device
+  if (name !== 'user' && !readCloudCache('user')) return;
+  writeStorage(STORAGE_KEYS.CLOUD_CACHE, {
+    ...readStorage<Record<string, unknown>>(STORAGE_KEYS.CLOUD_CACHE, {}),
+    [name]: value,
+  });
+}
+
+function withPending<T extends { id: string }>(table: OutboxItem['table'], rows: T[]): T[] {
+  const waiting = readStorage<OutboxItem[]>(STORAGE_KEYS.OUTBOX, [])
+    .filter((i) => i.table === table)
+    .map((i) => i.row as unknown as T);
+  const ids = new Set(waiting.map((r) => r.id));
+  return [...waiting, ...rows.filter((r) => !ids.has(r.id))];
+}
+
+function queueForLater(table: OutboxItem['table'], row: { id: string }): void {
+  const userId = readCloudCache<UserProfile>('user')?.id || '';
+  const rest = readStorage<OutboxItem[]>(STORAGE_KEYS.OUTBOX, []).filter(
+    (i) => !(i.table === table && i.row.id === row.id)
+  );
+  writeStorage(STORAGE_KEYS.OUTBOX, [...rest, { userId, table, row }]);
+}
+
 export const dataService = {
+  /** Sends anything saved while offline. Rows the server refuses are dropped, not retried forever. */
+  async flushOutbox(userId: string): Promise<void> {
+    if (!supabase) return;
+    for (const item of readStorage<OutboxItem[]>(STORAGE_KEYS.OUTBOX, [])) {
+      if (item.userId !== userId) continue;
+      const { error } =
+        item.table === 'students'
+          ? await supabase.from('students').update(item.row).eq('id', item.row.id)
+          : await supabase.from(item.table).insert(item.row);
+      if (isNetworkError(error)) return;
+      writeStorage(
+        STORAGE_KEYS.OUTBOX,
+        readStorage<OutboxItem[]>(STORAGE_KEYS.OUTBOX, []).filter(
+          (i) => !(i.table === item.table && i.row.id === item.row.id)
+        )
+      );
+    }
+  },
+
+  pendingCount(): number {
+    return readStorage<OutboxItem[]>(STORAGE_KEYS.OUTBOX, []).length;
+  },
+
   isCloudMode(): boolean {
     return isSupabaseConfigured && supabase !== null;
   },
@@ -117,11 +187,14 @@ export const dataService = {
     ensureSeeded();
     if (supabase) {
       // Row Level Security decides which rows this account may see
-      const { data } = await supabase
+      if (!viewer) return [];
+      const { data, error } = await supabase
         .from('students')
         .select('*')
         .order('created_at', { ascending: true });
-      return (data || []) as StudentProfile[];
+      if (error) return withPending('students', readCloudCache<StudentProfile[]>('students') || []);
+      writeCloudCache('students', data);
+      return data as StudentProfile[];
     }
     const all = readStorage<StudentProfile[]>(STORAGE_KEYS.STUDENTS, INITIAL_STUDENTS);
     if (!viewer) {
@@ -198,7 +271,9 @@ export const dataService = {
   async restoreStudent(student: StudentProfile): Promise<StudentProfile> {
     ensureSeeded();
     if (supabase) {
-      await supabase.from('students').upsert(student);
+      const { error } = await supabase.from('students').upsert(student);
+      if (error) throw new Error('Could not restore the student.');
+      return student;
     }
     const all = readStorage<StudentProfile[]>(STORAGE_KEYS.STUDENTS, INITIAL_STUDENTS);
     const exists = all.some((s) => s.id === student.id);
@@ -226,6 +301,8 @@ export const dataService = {
         .select()
         .single();
       if (!error && data) return data as StudentProfile;
+      if (!isNetworkError(error)) throw new Error('Could not save. Please try again.');
+      queueForLater('students', cleanUpdated);
       return cleanUpdated;
     }
     cleanUpdated.parent_id = updated.parent_id || this.findParentId(caregiver);
@@ -240,7 +317,9 @@ export const dataService = {
   async deleteStudent(studentId: string): Promise<void> {
     ensureSeeded();
     if (supabase) {
-      await supabase.from('students').delete().eq('id', studentId);
+      const { error } = await supabase.from('students').delete().eq('id', studentId);
+      if (error) throw new Error('Could not remove the student. Please try again.');
+      return;
     }
     const all = readStorage<StudentProfile[]>(STORAGE_KEYS.STUDENTS, INITIAL_STUDENTS);
     writeStorage(
@@ -280,7 +359,8 @@ export const dataService = {
     };
     if (supabase) {
       const { data, error } = await supabase.from('lessons').insert(created).select().single();
-      if (!error && data) return data as Lesson;
+      if (error || !data) throw new Error('Could not save. Please check your internet and try again.');
+      return data as Lesson;
     }
     writeStorage(STORAGE_KEYS.LESSONS, [...lessons, created]);
     return created;
@@ -294,7 +374,8 @@ export const dataService = {
         .upsert(updated)
         .select()
         .single();
-      if (!error && data) return data as Lesson;
+      if (error || !data) throw new Error('Could not save. Please check your internet and try again.');
+      return data as Lesson;
     }
     const lessons = readStorage<Lesson[]>(STORAGE_KEYS.LESSONS, INITIAL_LESSONS);
     writeStorage(
@@ -302,6 +383,19 @@ export const dataService = {
       lessons.map((l) => (l.id === updated.id ? updated : l))
     );
     return updated;
+  },
+
+  /** Only for lessons a teacher added; built-in lessons can be turned off instead. */
+  async deleteLesson(lessonId: string): Promise<void> {
+    if (supabase) {
+      const { error } = await supabase.from('lessons').delete().eq('id', lessonId);
+      if (error) throw new Error('Could not delete the lesson. Please try again.');
+      return;
+    }
+    writeStorage(
+      STORAGE_KEYS.LESSONS,
+      readStorage<Lesson[]>(STORAGE_KEYS.LESSONS, INITIAL_LESSONS).filter((l) => l.id !== lessonId)
+    );
   },
 
   async getActivities(): Promise<Activity[]> {
@@ -329,7 +423,8 @@ export const dataService = {
         .upsert(updated)
         .select()
         .single();
-      if (!error && data) return data as Activity;
+      if (error || !data) throw new Error('Could not save. Please check your internet and try again.');
+      return data as Activity;
     }
     const all = readStorage<Activity[]>(STORAGE_KEYS.ACTIVITIES, INITIAL_ACTIVITIES);
     writeStorage(
@@ -351,7 +446,9 @@ export const dataService = {
         query = query.in('student_id', studentIds);
       }
       const { data, error } = await query;
-      if (!error && data) return data as LearningRecord[];
+      if (error) return withPending('learning_records', readCloudCache<LearningRecord[]>('records') || []);
+      writeCloudCache('records', data);
+      return data as LearningRecord[];
     }
     const all = readStorage<LearningRecord[]>(STORAGE_KEYS.RECORDS, INITIAL_RECORDS);
     const sorted = [...all].sort(
@@ -379,6 +476,9 @@ export const dataService = {
         .select()
         .single();
       if (!error && data) return data as LearningRecord;
+      if (!isNetworkError(error)) throw new Error('Could not save this result.');
+      queueForLater('learning_records', created);
+      return created;
     }
     const all = readStorage<LearningRecord[]>(STORAGE_KEYS.RECORDS, INITIAL_RECORDS);
     writeStorage(STORAGE_KEYS.RECORDS, [created, ...all]);
@@ -394,7 +494,9 @@ export const dataService = {
         query = query.in('student_id', studentIds);
       }
       const { data, error } = await query;
-      if (!error && data) return data as Reward[];
+      if (error) return withPending('rewards', readCloudCache<Reward[]>('rewards') || []);
+      writeCloudCache('rewards', data);
+      return data as Reward[];
     }
     const all = readStorage<Reward[]>(STORAGE_KEYS.REWARDS, INITIAL_REWARDS);
     const sorted = [...all].sort(
@@ -416,32 +518,55 @@ export const dataService = {
     if (supabase) {
       const { data, error } = await supabase.from('rewards').insert(created).select().single();
       if (!error && data) return data as Reward;
+      if (!isNetworkError(error)) throw new Error('Could not save this reward.');
+      queueForLater('rewards', created);
+      return created;
     }
     const all = readStorage<Reward[]>(STORAGE_KEYS.REWARDS, INITIAL_REWARDS);
     writeStorage(STORAGE_KEYS.REWARDS, [created, ...all]);
     return created;
   },
 
-  // --- HELPER: Assign difficulty or modules ---
-  async setStudentDifficulty(studentId: string, level: DifficultyLevel, adaptiveEnabled: boolean) {
-    const students = await this.getStudents();
-    const target = students.find((s) => s.id === studentId);
-    if (!target) return null;
-    return this.updateStudent({
-      ...target,
-      learning_level: level,
-      adaptive_enabled: adaptiveEnabled,
-    });
+  // --- NOTES between teacher and parent ---
+  async getMessages(studentId: string): Promise<StudentMessage[]> {
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('student_messages')
+        .select('*')
+        .eq('student_id', studentId)
+        .order('created_at', { ascending: true });
+      if (error) throw new Error('Could not load notes. Please check your internet.');
+      return data as StudentMessage[];
+    }
+    return readStorage<StudentMessage[]>(STORAGE_KEYS.MESSAGES, []).filter(
+      (m) => m.student_id === studentId
+    );
   },
 
-  async assignModulesToStudent(studentId: string, modules: ModuleCategory[]) {
-    const students = await this.getStudents();
-    const target = students.find((s) => s.id === studentId);
-    if (!target) return null;
-    return this.updateStudent({
-      ...target,
-      assigned_modules: modules,
-    });
+  async sendMessage(studentId: string, body: string, author: UserProfile): Promise<StudentMessage> {
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('student_messages')
+        .insert({ student_id: studentId, body: body.trim() })
+        .select()
+        .single();
+      if (error) throw new Error('Could not send the note. Please try again.');
+      return data as StudentMessage;
+    }
+    const message: StudentMessage = {
+      id: `msg-${crypto.randomUUID()}`,
+      student_id: studentId,
+      author_id: author.id,
+      author_name: author.name,
+      author_role: author.role,
+      body: body.trim(),
+      created_at: new Date().toISOString(),
+    };
+    writeStorage(STORAGE_KEYS.MESSAGES, [
+      ...readStorage<StudentMessage[]>(STORAGE_KEYS.MESSAGES, []),
+      message,
+    ]);
+    return message;
   },
 
   resetDemoData(): void {

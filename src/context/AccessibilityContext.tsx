@@ -10,6 +10,8 @@ interface AccessibilityContextValue {
   speak: (text: string, force?: boolean) => void;
   repeatLast: () => void;
   speechSupported: boolean;
+  isSpeaking: boolean;
+  voices: SpeechSynthesisVoice[];
   isSettingsOpen: boolean;
   setSettingsOpen: (open: boolean) => void;
 }
@@ -22,11 +24,15 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
   );
   const [lastCaption, setLastCaption] = useState<string>("Let's learn together!");
   const [isSettingsOpen, setSettingsOpen] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
 
   useEffect(() => {
     audioService.onCaption((caption) => {
       setLastCaption(caption);
     });
+    audioService.onSpeaking(setIsSpeaking);
+    return audioService.onVoices(setVoices);
   }, []);
 
   useEffect(() => {
@@ -35,6 +41,7 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
       audioEnabled: settings.audioEnabled,
       soundEffectsEnabled: settings.soundEffectsEnabled,
       speechRate: settings.speechRate,
+      voiceName: settings.voiceName || '',
       backgroundMusicEnabled: settings.backgroundMusicEnabled,
     });
 
@@ -42,7 +49,7 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
     root.classList.remove('font-normal', 'font-large', 'font-xlarge');
     root.classList.add(`font-${settings.fontSize}`);
 
-    root.classList.remove('theme-calm', 'theme-warm', 'theme-high-contrast');
+    root.classList.remove('theme-calm', 'theme-warm', 'theme-night', 'theme-high-contrast');
     root.classList.add(`theme-${settings.theme}`);
 
     if (settings.reducedMotion) {
@@ -74,7 +81,9 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
         lastCaption,
         speak,
         repeatLast,
-        speechSupported: audioService.isSpeechSupported(),
+        speechSupported: audioService.isSpeechSupported() && voices.length > 0,
+        isSpeaking,
+        voices,
         isSettingsOpen,
         setSettingsOpen,
       }}
