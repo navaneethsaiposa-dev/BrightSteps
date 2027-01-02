@@ -12,10 +12,12 @@ import { StudentDashboard } from './components/student/StudentDashboard';
 import { StudentSelectScreen } from './components/student/StudentSelectScreen';
 import { WelcomeScreen } from './components/student/WelcomeScreen';
 import { AccessibilityProvider, useAccessibility } from './context/AccessibilityContext';
+import { useLanguage } from './i18n/useLanguage';
 import { AppProvider, useApp } from './context/AppContext';
 
 const AppContent: React.FC = () => {
   const { settings } = useAccessibility();
+  const { t } = useLanguage();
   const { screen, isLoading, selectedCategory } = useApp();
 
   return (
@@ -27,7 +29,7 @@ const AppContent: React.FC = () => {
           {isLoading ? (
             <div className="py-24 text-center" role="status">
               <Sunny className="bob w-24 h-24 mx-auto" />
-              <p className="mt-4 text-xl font-bold">One moment...</p>
+              <p className="mt-4 text-xl font-bold">{t('One moment...')}</p>
             </div>
           ) : (
             <>
@@ -37,8 +39,9 @@ const AppContent: React.FC = () => {
               {screen === 'student_module' && <ModuleWorkspace key={selectedCategory} />}
               {screen === 'student_games' && <GamesScreen />}
               {screen === 'student_rewards' && <RewardsScreen />}
-              {screen === 'portal_auth' && <PortalAuthScreen />}
-              {screen === 'portal_dashboard' && <PortalDashboard />}
+              {/* The adult pages are in English only */}
+              {screen === 'portal_auth' && <div lang="en"><PortalAuthScreen /></div>}
+              {screen === 'portal_dashboard' && <div lang="en"><PortalDashboard /></div>}
             </>
           )}
         </div>

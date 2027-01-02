@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { useAccessibility } from '../../context/AccessibilityContext';
+import { LANGUAGES } from '../../i18n';
+import { useLanguage } from '../../i18n/useLanguage';
 
 function Choice<T extends string>({
   label,
@@ -38,7 +40,8 @@ function Choice<T extends string>({
 }
 
 export const SettingsDialog: React.FC = () => {
-  const { settings, updateSettings, voices, speak, setSettingsOpen } = useAccessibility();
+  const { settings, updateSettings, setLanguage, voices, speak, setSettingsOpen } = useAccessibility();
+  const { t } = useLanguage();
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -46,10 +49,10 @@ export const SettingsDialog: React.FC = () => {
   }, []);
 
   const toggles = [
-    { key: 'audioEnabled', label: 'Read aloud' },
-    { key: 'soundEffectsEnabled', label: 'Sound effects' },
-    { key: 'backgroundMusicEnabled', label: 'Calm background chimes' },
-    { key: 'reducedMotion', label: 'Less movement' },
+    { key: 'audioEnabled', label: t('Read aloud') },
+    { key: 'soundEffectsEnabled', label: t('Sound effects') },
+    { key: 'backgroundMusicEnabled', label: t('Calm background chimes') },
+    { key: 'reducedMotion', label: t('Less movement') },
   ] as const;
 
   return (
@@ -63,45 +66,47 @@ export const SettingsDialog: React.FC = () => {
       <div className="p-6 space-y-6">
         <div className="flex items-center justify-between">
           <h2 id="settings-title" className="text-2xl font-extrabold">
-            Make it easier for me
+            {t('Make it easier for me')}
           </h2>
           <button
             type="button"
             onClick={() => ref.current?.close()}
-            aria-label="Close settings"
+            aria-label={t('Close settings')}
             className="touch-target rounded-2xl bg-slate-100 flex items-center justify-center cursor-pointer"
           >
             <X className="w-6 h-6" />
           </button>
         </div>
 
+        {/* Both names, so the way back is always readable */}
+        <Choice label="Language / भाषा" value={settings.language} options={LANGUAGES} onChange={setLanguage} />
         <Choice
-          label="Text size"
+          label={t('Text size')}
           value={settings.fontSize}
           options={[
-            { id: 'normal', label: 'Normal' },
-            { id: 'large', label: 'Large' },
-            { id: 'xlarge', label: 'Extra large' },
+            { id: 'normal', label: t('Normal') },
+            { id: 'large', label: t('Large') },
+            { id: 'xlarge', label: t('Extra large') },
           ]}
           onChange={(fontSize) => updateSettings({ fontSize })}
         />
         <Choice
-          label="Colours"
+          label={t('Colours')}
           value={settings.theme}
           options={[
-            { id: 'calm', label: 'Day' },
-            { id: 'warm', label: 'Warm' },
-            { id: 'night', label: 'Night' },
-            { id: 'high-contrast', label: 'High contrast' },
+            { id: 'calm', label: t('Day') },
+            { id: 'warm', label: t('Warm') },
+            { id: 'night', label: t('Night') },
+            { id: 'high-contrast', label: t('High contrast') },
           ]}
           onChange={(theme) => updateSettings({ theme })}
         />
         <Choice
-          label="Voice speed"
+          label={t('Voice speed')}
           value={settings.speechRate}
           options={[
-            { id: 'slow', label: 'Slow' },
-            { id: 'normal', label: 'Normal' },
+            { id: 'slow', label: t('Slow') },
+            { id: 'normal', label: t('Normal') },
           ]}
           onChange={(speechRate) => updateSettings({ speechRate })}
         />
@@ -109,16 +114,16 @@ export const SettingsDialog: React.FC = () => {
         {voices.length > 0 ? (
           <div>
             <label htmlFor="voice" className="block font-bold mb-2">
-              Voice
+              {t('Voice')}
             </label>
             <div className="flex gap-2">
               <select
                 id="voice"
-                value={settings.voiceName || ''}
+                value={voices.some((v) => v.name === settings.voiceName) ? settings.voiceName : ''}
                 onChange={(e) => updateSettings({ voiceName: e.target.value })}
                 className="touch-target flex-1 min-w-0 px-3 rounded-2xl border-2 border-slate-300"
               >
-                <option value="">Best voice on this device</option>
+                <option value="">{t('Best voice on this device')}</option>
                 {voices.map((v) => (
                   <option key={v.name} value={v.name}>
                     {v.name}
@@ -127,16 +132,16 @@ export const SettingsDialog: React.FC = () => {
               </select>
               <button
                 type="button"
-                onClick={() => speak('Hello! I am Sunny. Let us learn together.', true)}
+                onClick={() => speak(t('Hello! I am Sunny. Let us learn together.'), true)}
                 className="touch-target px-5 rounded-2xl bg-slate-100 font-bold cursor-pointer"
               >
-                Try it
+                {t('Try it')}
               </button>
             </div>
           </div>
         ) : (
           <p className="p-3 rounded-2xl bg-amber-50 text-amber-950">
-            This device has no English voice installed, so the words are shown on screen instead.
+            {t('This device has no English voice installed, so the words are shown on screen instead.')}
           </p>
         )}
 

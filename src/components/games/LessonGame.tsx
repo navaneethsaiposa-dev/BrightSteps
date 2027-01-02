@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Volume2 } from 'lucide-react';
 import { useAccessibility } from '../../context/AccessibilityContext';
+import { localizeActivity } from '../../i18n';
+import { useLanguage } from '../../i18n/useLanguage';
 import { audioService } from '../../services/audioService';
 import { shuffled } from '../../services/progress';
 import { Activity, ActivityOption, DifficultyLevel, Lesson } from '../../types/database';
@@ -16,11 +18,12 @@ interface GameProps {
 
 const HearButton: React.FC<{ text: string }> = ({ text }) => {
   const { speak } = useAccessibility();
+  const { t } = useLanguage();
   return (
     <button
       type="button"
       onClick={() => speak(text, true)}
-      aria-label="Hear the question"
+      aria-label={t('Hear the question')}
       className="touch-target w-14 h-14 rounded-2xl bg-sky-100 text-sky-800 flex items-center justify-center shrink-0 cursor-pointer"
     >
       <Volume2 className="w-7 h-7" />
@@ -38,6 +41,7 @@ const ChooseGame: React.FC<GameProps & { lesson: Lesson; activity: Activity; lev
   onSolved,
 }) => {
   const { speak } = useAccessibility();
+  const { t } = useLanguage();
   const [tried, setTried] = useState<string[]>([]);
   const correctId = String(activity.correct_answer);
   const isPictureAnswer = lesson.category === 'shapes' || lesson.category === 'colours';
@@ -50,7 +54,7 @@ const ChooseGame: React.FC<GameProps & { lesson: Lesson; activity: Activity; lev
 
   const prompt = isPictureAnswer
     ? activity.audio_prompt
-    : `${activity.audio_prompt} Is it ${options.map((o) => o.label).join(', or ')}?`;
+    : `${activity.audio_prompt} ${t('Is it {options}?', { options: options.map((o) => o.label).join(t(', or ')) })}`;
 
   useEffect(() => {
     speak(prompt);
@@ -119,6 +123,7 @@ const ChooseGame: React.FC<GameProps & { lesson: Lesson; activity: Activity; lev
 
 const OrderGame: React.FC<GameProps & { activity: Activity }> = ({ activity, onWrong, onSolved }) => {
   const { speak } = useAccessibility();
+  const { t } = useLanguage();
   const [placed, setPlaced] = useState<string[]>([]);
   const order = Array.isArray(activity.correct_answer) ? activity.correct_answer : [activity.correct_answer];
   const cards = useMemo(() => {
@@ -127,7 +132,7 @@ const OrderGame: React.FC<GameProps & { activity: Activity }> = ({ activity, onW
     return mixed.every((o, i) => o.id === order[i]) ? [...mixed].reverse() : mixed;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activity]);
-  const question = placed.length === 0 ? 'What do you do first?' : 'What do you do next?';
+  const question = placed.length === 0 ? t('What do you do first?') : t('What do you do next?');
 
   useEffect(() => {
     speak(placed.length === 0 ? `${activity.audio_prompt} ${question}` : question);
@@ -210,6 +215,8 @@ const MatchGame: React.FC<GameProps & { lesson: Lesson; pool: Lesson[] }> = ({
   onSolved,
 }) => {
   const { speak } = useAccessibility();
+  const { t } = useLanguage();
+  const { tl } = useLanguage();
   const [picked, setPicked] = useState<string | null>(null);
   const [matched, setMatched] = useState<string[]>([]);
   const left = useMemo(() => pickPairs(lesson, pool), [lesson, pool]);
@@ -217,7 +224,7 @@ const MatchGame: React.FC<GameProps & { lesson: Lesson; pool: Lesson[] }> = ({
     const mixed = shuffled(left, `${lesson.id}-right`);
     return mixed.every((l, i) => l.id === left[i].id) ? [...mixed.slice(1), mixed[0]] : mixed;
   }, [left, lesson.id]);
-  const prompt = 'Tap a picture. Then tap its name.';
+  const prompt = t('Tap a picture. Then tap its name.');
 
   useEffect(() => {
     speak(prompt);
@@ -226,7 +233,7 @@ const MatchGame: React.FC<GameProps & { lesson: Lesson; pool: Lesson[] }> = ({
 
   const tapName = (l: Lesson) => {
     if (!picked) {
-      speak('First, tap a picture.', true);
+      speak(t('First, tap a picture.'), true);
       return;
     }
     if (picked !== l.id) {
@@ -252,7 +259,7 @@ const MatchGame: React.FC<GameProps & { lesson: Lesson; pool: Lesson[] }> = ({
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
-        <h2 className="text-3xl sm:text-4xl font-extrabold">Find the pairs</h2>
+        <h2 className="text-3xl sm:text-4xl font-extrabold">{t('Find the pairs')}</h2>
         <HearButton text={prompt} />
       </div>
       <div className="grid grid-cols-2 gap-4 sm:gap-8">
@@ -263,7 +270,7 @@ const MatchGame: React.FC<GameProps & { lesson: Lesson; pool: Lesson[] }> = ({
               type="button"
               disabled={matched.includes(l.id)}
               aria-pressed={picked === l.id}
-              aria-label={`Picture ${left.indexOf(l) + 1}`}
+              aria-label={t('Picture {n}', { n: left.indexOf(l) + 1 })}
               onClick={() => {
                 audioService.playTap();
                 setPicked(l.id);
@@ -292,7 +299,7 @@ const MatchGame: React.FC<GameProps & { lesson: Lesson; pool: Lesson[] }> = ({
               className={`btn-step btn-plain w-full h-28 sm:h-32 p-3 flex items-center justify-center gap-2 text-2xl sm:text-4xl leading-tight !opacity-100 ${state(l.id)}`}
             >
               {matched.includes(l.id) && <Check className="w-7 h-7" aria-hidden="true" />}
-              {l.lesson_content.primaryLabel}
+              {tl(l).lesson_content.primaryLabel}
             </button>
           ))}
         </div>
@@ -310,24 +317,28 @@ export const LessonGame: React.FC<{
   level: DifficultyLevel;
   mode: 'quiz' | 'match';
   onNext: () => void;
-}> = ({ lesson, activity, pool, level, mode, onNext }) => {
+}> = ({ lesson, activity: source, pool, level, mode, onNext }) => {
   const { speak } = useAccessibility();
+  const { t } = useLanguage();
+  const { lang } = useLanguage();
   const { result, finish, reset } = useFinish();
   const [wrong, setWrong] = useState(0);
   const [round, setRound] = useState(0);
+  // Results are saved with the English names, so every report reads the same
+  const activity = useMemo(() => localizeActivity(source, lesson, pool, lang), [source, lesson, pool, lang]);
   const isOrder = activity.activity_type === 'sequence';
 
-  const hint = mode === 'match' ? 'Look closely. Try another one.' : activity.hint_text;
+  const hint = mode === 'match' ? t('Look closely. Try another one.') : activity.hint_text;
 
   const props: GameProps = {
     onWrong: () => {
       setWrong((n) => n + 1);
-      speak(`Good try. ${hint}`);
+      speak(t('Good try. {hint}', { hint }));
     },
     onSolved: (correct) =>
       finish({
         lesson,
-        activity: mode === 'match' ? null : activity,
+        activity: mode === 'match' ? null : source,
         name: mode === 'match' ? `${lesson.title}: matching` : lesson.title,
         wrong,
         correct,
@@ -338,7 +349,7 @@ export const LessonGame: React.FC<{
     return (
       <Celebration
         result={result}
-        nextLabel="Next step"
+        nextLabel={t('Next step')}
         onNext={onNext}
         onAgain={() => {
           reset();
@@ -351,7 +362,7 @@ export const LessonGame: React.FC<{
 
   return (
     <div className="space-y-5">
-      {wrong > 0 && <MascotBanner message={`Good try! ${hint}`} mood="gentle" />}
+      {wrong > 0 && <MascotBanner message={t('Good try! {hint}', { hint })} mood="gentle" />}
       <div className="panel p-5 sm:p-8" key={round}>
         {mode === 'match' ? (
           <MatchGame lesson={lesson} pool={pool} {...props} />

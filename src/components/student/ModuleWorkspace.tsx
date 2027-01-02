@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Volume2 } from 'lucide-react';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import { useApp } from '../../context/AppContext';
 import { buildCustomActivity, MODULE_METADATA } from '../../data/seedLessons';
+import { useLanguage } from '../../i18n/useLanguage';
 import { audioService } from '../../services/audioService';
 import { completedLessonIds, isSubjectOpen } from '../../services/progress';
 import { Lesson } from '../../types/database';
@@ -20,6 +21,7 @@ const StepPath: React.FC<{
   colour: string;
   onPick: (i: number) => void;
 }> = ({ lessons, index, done, colour, onPick }) => {
+  const { t } = useLanguage();
   const box = useRef<HTMLDivElement>(null);
   const current = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -36,7 +38,8 @@ const StepPath: React.FC<{
         {lessons.map((l, i) => {
           const isDone = done.has(l.id);
           const isNow = i === index;
-          const short = l.lesson_content.primaryLabel.length <= 2;
+          const short =
+            (l.category === 'alphabets' || l.category === 'numbers') && l.lesson_content.primaryLabel.length <= 2;
           return (
             <li key={l.id} className="flex items-center" style={{ transform: `translateY(${Math.sin(i * 1.1) * 9}px)` }}>
               {i > 0 && (
@@ -50,7 +53,7 @@ const StepPath: React.FC<{
                 ref={isNow ? current : undefined}
                 onClick={() => onPick(i)}
                 aria-current={isNow ? 'step' : undefined}
-                aria-label={`${l.title}${isDone ? ', done' : ''}`}
+                aria-label={isDone ? t('{title}, done', { title: l.title }) : l.title}
                 title={l.title}
                 style={
                   isDone
@@ -96,6 +99,7 @@ export const ModuleWorkspace: React.FC = () => {
   const { selectedCategory, startLessonId, setStartLessonId, setScreen, lessons, activities, records, activeStudent } =
     useApp();
   const { speak } = useAccessibility();
+  const { lang, t, tl } = useLanguage();
   const meta = MODULE_METADATA[selectedCategory];
 
   const subjectLessons = useMemo(
@@ -110,7 +114,10 @@ export const ModuleWorkspace: React.FC = () => {
     [records, activeStudent]
   );
   const [group, setGroup] = useState('All');
-  const shown = group === 'All' ? subjectLessons : subjectLessons.filter((l) => l.sub_category === group);
+  const shown = useMemo(
+    () => (group === 'All' ? subjectLessons : subjectLessons.filter((l) => l.sub_category === group)),
+    [group, subjectLessons]
+  );
   const groups = useMemo(
     () => (selectedCategory === 'objects' ? ['All', ...new Set(subjectLessons.map((l) => l.sub_category || 'More'))] : []),
     [selectedCategory, subjectLessons]
@@ -128,27 +135,30 @@ export const ModuleWorkspace: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const lesson = shown[Math.min(index, shown.length - 1)] as Lesson | undefined;
+  // `source` is the saved lesson, used for games and results. `lesson` is what the child reads.
+  const source = shown[Math.min(index, shown.length - 1)] as Lesson | undefined;
+  const lesson = source && tl(source);
+  const shownNames = useMemo(() => shown.map(tl), [shown, tl]);
   const steps = lesson?.lesson_content.steps || [];
   const level = activeStudent?.learning_level || 'beginner';
 
   const activity = useMemo(() => {
-    if (!lesson) return null;
-    const own = activities.filter((a) => a.lesson_id === lesson.id);
-    if (own.length === 0) return buildCustomActivity(lesson, lessons);
+    if (!source) return null;
+    const own = activities.filter((a) => a.lesson_id === source.id);
+    if (own.length === 0) return buildCustomActivity(source, lessons);
     const enabled = own.filter((a) => a.is_enabled);
     return (level === 'advanced' ? enabled[enabled.length - 1] : enabled[0]) || null;
-  }, [activities, lesson, lessons, level]);
+  }, [activities, source, lessons, level]);
 
   const canMatch = Boolean(
-    lesson && activity && selectedCategory !== 'daily_life' && pickPairs(lesson, subjectLessons).length === 3
+    source && activity && selectedCategory !== 'daily_life' && pickPairs(source, subjectLessons).length === 3
   );
 
   useEffect(() => {
     if (!lesson || mode !== 'learn' || !activeStudent || !isSubjectOpen(activeStudent, selectedCategory)) return;
     speak(steps.length > 0 ? steps[step]?.audioText || lesson.audio_reference : lesson.audio_reference);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lesson?.id, mode, step]);
+  }, [lesson?.id, mode, step, lang]);
 
   const go = (i: number) => {
     audioService.playTap();
@@ -164,7 +174,7 @@ export const ModuleWorkspace: React.FC = () => {
       className="touch-target pr-4 font-bold text-sky-700 hover:underline flex items-center gap-2 cursor-pointer"
     >
       <ArrowLeft className="w-5 h-5" aria-hidden="true" />
-      All subjects
+      {t('All subjects')}
     </button>
   );
 
@@ -174,23 +184,23 @@ export const ModuleWorkspace: React.FC = () => {
       <div className="max-w-xl mx-auto px-4 py-12 text-center space-y-5">
         <Sunny className="w-28 h-28 mx-auto" />
         <p className="text-2xl font-extrabold">
-          {activeStudent ? 'Your teacher paused this subject. Let’s pick another one!' : 'Let’s find your picture first.'}
+          {activeStudent ? t('Your teacher paused this subject. Let’s pick another one!') : t('Let’s find your picture first.')}
         </p>
         <button
           type="button"
           onClick={() => setScreen(activeStudent ? 'student_dashboard' : 'student_select')}
           className="btn-step px-8 text-xl"
         >
-          {activeStudent ? 'All subjects' : 'Choose who is learning'}
+          {activeStudent ? t('All subjects') : t('Choose who is learning')}
         </button>
       </div>
     );
   }
 
-  if (!lesson) {
+  if (!source || !lesson) {
     return (
       <div className="max-w-xl mx-auto px-4 py-12 text-center space-y-5">
-        <p className="text-2xl font-extrabold">There are no lessons here right now.</p>
+        <p className="text-2xl font-extrabold">{t('There are no lessons here right now.')}</p>
         <div className="flex justify-center">{back}</div>
       </div>
     );
@@ -207,7 +217,7 @@ export const ModuleWorkspace: React.FC = () => {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {back}
-        <h1 className="text-2xl sm:text-3xl font-extrabold">{meta.title}</h1>
+        <h1 className="text-2xl sm:text-3xl font-extrabold">{t(meta.title)}</h1>
       </div>
 
       {groups.length > 2 && (
@@ -225,18 +235,18 @@ export const ModuleWorkspace: React.FC = () => {
                 group === g ? 'bg-slate-900 text-white' : 'bg-white text-slate-800 border border-slate-300'
               }`}
             >
-              {g}
+              {t(g)}
             </button>
           ))}
         </div>
       )}
 
-      <StepPath lessons={shown} index={Math.min(index, shown.length - 1)} done={done} colour={meta.accentColor} onPick={go} />
+      <StepPath lessons={shownNames} index={Math.min(index, shown.length - 1)} done={done} colour={meta.accentColor} onPick={go} />
 
       {mode !== 'learn' && activity ? (
         <LessonGame
           key={`${lesson.id}-${mode}`}
-          lesson={lesson}
+          lesson={source}
           activity={activity}
           pool={subjectLessons}
           level={level}
@@ -277,7 +287,7 @@ export const ModuleWorkspace: React.FC = () => {
 
           <div className="p-5 sm:p-8 space-y-6 text-center">
             {inSteps && (
-              <div className="flex justify-center gap-2" role="img" aria-label={`Step ${step + 1} of ${steps.length}`}>
+              <div className="flex justify-center gap-2" role="img" aria-label={t('Step {n} of {total}', { n: step + 1, total: steps.length })}>
                 {steps.map((st, i) => (
                   <span
                     key={st.stepNumber}
@@ -300,7 +310,7 @@ export const ModuleWorkspace: React.FC = () => {
                 className="btn-step btn-plain px-6 text-xl flex items-center gap-2"
               >
                 <Volume2 className="w-6 h-6" aria-hidden="true" />
-                Listen
+                {t('Listen')}
               </button>
               {!lastStep && (
                 <button
@@ -308,22 +318,22 @@ export const ModuleWorkspace: React.FC = () => {
                   onClick={() => setStep(step + 1)}
                   className="btn-step px-8 text-xl flex items-center gap-2"
                 >
-                  Next
+                  {t('Next')}
                   <ArrowRight className="w-6 h-6" aria-hidden="true" />
                 </button>
               )}
               {lastStep && activity && (
                 <button type="button" onClick={() => setMode('quiz')} className="btn-step btn-sun px-8 text-xl">
-                  Play
+                  {t('Play')}
                 </button>
               )}
               {lastStep && canMatch && (
                 <button type="button" onClick={() => setMode('match')} className="btn-step px-7 text-xl">
-                  Find pairs
+                  {t('Find pairs')}
                 </button>
               )}
             </div>
-            {!activity && <p className="text-slate-600">Your teacher paused the game for this lesson.</p>}
+            {!activity && <p className="text-slate-600">{t('Your teacher paused the game for this lesson.')}</p>}
 
             <div className="flex justify-between pt-4 border-t border-slate-200">
               <button
@@ -333,7 +343,7 @@ export const ModuleWorkspace: React.FC = () => {
                 className="touch-target pr-4 font-bold text-slate-700 disabled:opacity-35 flex items-center gap-2 cursor-pointer disabled:cursor-default"
               >
                 <ArrowLeft className="w-5 h-5" aria-hidden="true" />
-                Back
+                {t('Back')}
               </button>
               <button
                 type="button"
@@ -341,7 +351,7 @@ export const ModuleWorkspace: React.FC = () => {
                 onClick={() => go(index + 1)}
                 className="touch-target pl-4 font-bold text-slate-700 disabled:opacity-35 flex items-center gap-2 cursor-pointer disabled:cursor-default"
               >
-                Skip to next lesson
+                {t('Skip to next lesson')}
                 <ArrowRight className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>

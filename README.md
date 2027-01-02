@@ -26,6 +26,10 @@ You need [Node.js](https://nodejs.org) 20 or newer.
 - **Admin:** approve teachers and give each student a teacher.
 - **Accounts:** emails are confirmed with a code, a parent confirms each student, and weak passwords
   are refused.
+- **Languages:** the child's screens, lessons, games and voice work in English and Hindi. The words are
+  in `src/i18n`, and a test fails if a new text has no Hindi. Sign-in and the adult portal are in English.
+  Hindi speech needs a Hindi voice: Chrome and Edge usually have one online, or add one in Windows Speech
+  settings. Without it the words are shown on screen.
 - **Easier to use:** text size, day, warm, night and high-contrast colours, voice choice, less movement.
 - **Offline:** a signed-in child can keep learning. Results are sent when the internet returns.
 

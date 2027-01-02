@@ -1,6 +1,11 @@
 // Cross-browser Web Speech API + gentle Web Audio API sound synthesis
 // Works across Chrome, Edge, Firefox, and Safari with safe fallbacks.
 
+import { Language, languageOf } from '../i18n';
+
+const VOICE_LANGUAGE: Record<Language, RegExp> = { en: /^en/i, hi: /^hi/i };
+const DEFAULT_LOCALE: Record<Language, string> = { en: 'en-IN', hi: 'hi-IN' };
+
 class AudioService {
   private audioCtx: AudioContext | null = null;
   private speechEnabled = true;
@@ -9,6 +14,7 @@ class AudioService {
   private bgMusicInterval: number | null = null;
   private voiceName = '';
   private speakTimer: number | null = null;
+  private captionTimer: number | null = null;
   // Chrome can stop mid-sentence if nothing holds on to the utterance
   private current: SpeechSynthesisUtterance | null = null;
   private onSpeakingCallback: ((speaking: boolean) => void) | null = null;
@@ -46,24 +52,24 @@ class AudioService {
   /** Browsers load voices late, so this reports them now and again when they arrive. */
   public onVoices(cb: (voices: SpeechSynthesisVoice[]) => void): () => void {
     if (!this.isSpeechSupported()) return () => {};
-    const report = () => cb(this.englishVoices());
+    const report = () => cb([...this.voicesFor('en'), ...this.voicesFor('hi')]);
     report();
     window.speechSynthesis.addEventListener?.('voiceschanged', report);
     return () => window.speechSynthesis.removeEventListener?.('voiceschanged', report);
   }
 
-  private englishVoices(): SpeechSynthesisVoice[] {
-    return window.speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang));
+  private voicesFor(lang: Language): SpeechSynthesisVoice[] {
+    return window.speechSynthesis.getVoices().filter((v) => VOICE_LANGUAGE[lang].test(v.lang));
   }
 
-  /** Indian English first, then the most natural-sounding English voice on the device. */
-  private pickVoice(): SpeechSynthesisVoice | null {
-    const voices = this.englishVoices();
+  /** Indian voices first, then the most natural-sounding one on the device. */
+  private pickVoice(lang: Language): SpeechSynthesisVoice | null {
+    const voices = this.voicesFor(lang);
     const chosen = voices.find((v) => v.name === this.voiceName);
     if (chosen) return chosen;
     const score = (v: SpeechSynthesisVoice) =>
       (/natural|neural|google/i.test(v.name) ? 2 : 0) +
-      (/en[-_]IN/i.test(v.lang) ? 3 : 0) +
+      (/[-_]IN/i.test(v.lang) ? 3 : 0) +
       (v.localService || navigator.onLine ? 1 : -5);
     return [...voices].sort((a, b) => score(b) - score(a))[0] || null;
   }
@@ -74,6 +80,7 @@ class AudioService {
 
   public stopSpeech() {
     if (this.speakTimer !== null) window.clearTimeout(this.speakTimer);
+    if (this.captionTimer !== null) window.clearTimeout(this.captionTimer);
     this.onSpeakingCallback?.(false);
     if (this.isSpeechSupported()) {
       try {
@@ -84,26 +91,44 @@ class AudioService {
     }
   }
 
+  /** No voice for this language: show the words for long enough to read them. */
+  private showCaptionOnly(text: string) {
+    this.onSpeakingCallback?.(true);
+    this.captionTimer = window.setTimeout(() => this.onSpeakingCallback?.(false), Math.max(3000, text.length * 90));
+  }
+
   public speak(text: string, options?: { force?: boolean }) {
     if (!text) return;
     if (this.onCaptionCallback) {
       this.onCaptionCallback(text);
     }
     if (!this.speechEnabled && !options?.force) return;
-    if (!this.isSpeechSupported()) return;
-
     this.stopSpeech();
+    const lang = languageOf(text);
+    // An English voice cannot read Hindi letters, so it is never used as a stand-in.
+    // An empty list only means the browser has not loaded its voices yet.
+    const supported = this.isSpeechSupported();
+    if (!supported || (window.speechSynthesis.getVoices().length > 0 && this.voicesFor(lang).length === 0)) {
+      this.showCaptionOnly(text);
+      return;
+    }
+
     // Chrome ignores speech that starts in the same moment as a cancel
     this.speakTimer = window.setTimeout(() => {
       try {
         const utterance = new SpeechSynthesisUtterance(text);
-        const voice = this.pickVoice();
+        const voice = this.pickVoice(lang);
         if (voice) utterance.voice = voice;
-        utterance.lang = voice?.lang || 'en-IN';
+        utterance.lang = voice?.lang || DEFAULT_LOCALE[lang];
         utterance.rate = this.speechRate === 'slow' ? 0.82 : 0.96;
         utterance.onstart = () => this.onSpeakingCallback?.(true);
         utterance.onend = () => this.onSpeakingCallback?.(false);
-        utterance.onerror = () => this.onSpeakingCallback?.(false);
+        utterance.onerror = (e) => {
+          if (this.current !== utterance) return;
+          // Stopped on purpose, or the voice failed (an online voice without internet, for example)
+          if (e.error === 'interrupted' || e.error === 'canceled') this.onSpeakingCallback?.(false);
+          else this.showCaptionOnly(text);
+        };
         this.current = utterance;
         window.speechSynthesis.resume();
         window.speechSynthesis.speak(this.current);

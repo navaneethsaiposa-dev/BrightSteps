@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import { useApp } from '../../context/AppContext';
+import { useLanguage } from '../../i18n/useLanguage';
 import { audioService } from '../../services/audioService';
 import { shuffled } from '../../services/progress';
 import { VisualIllustration } from '../common/VisualIllustration';
@@ -13,6 +14,7 @@ const PAIRS = { beginner: 3, intermediate: 4, advanced: 6 };
 export const MemoryGame: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const { lessons, activeStudent } = useApp();
   const { speak } = useAccessibility();
+  const { t, tl } = useLanguage();
   const { result, finish, reset } = useFinish();
   const [seed, setSeed] = useState(() => String(Date.now()));
   const [open, setOpen] = useState<number[]>([]);
@@ -28,7 +30,7 @@ export const MemoryGame: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const flip = (i: number) => {
     if (open.length === 2 || open.includes(i) || found.includes(cards[i].id)) return;
     audioService.playTap();
-    speak(cards[i].title);
+    speak(tl(cards[i]).title);
     const next = [...open, i];
     setOpen(next);
     if (next.length < 2) return;
@@ -60,7 +62,7 @@ export const MemoryGame: React.FC<{ onDone: () => void }> = ({ onDone }) => {
     return (
       <Celebration
         result={result}
-        nextLabel="More games"
+        nextLabel={t('More games')}
         onNext={onDone}
         onAgain={() => {
           reset();
@@ -82,7 +84,7 @@ export const MemoryGame: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             key={i}
             type="button"
             onClick={() => flip(i)}
-            aria-label={up ? card.title : `Card ${i + 1}`}
+            aria-label={up ? tl(card).title : t('Card {n}', { n: i + 1 })}
             className={`btn-step aspect-square p-3 flex flex-col items-center justify-center gap-1 ${up ? 'btn-plain' : ''} ${
               found.includes(card.id) ? '!bg-emerald-100' : ''
             }`}
@@ -90,7 +92,7 @@ export const MemoryGame: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             {up ? (
               <>
                 <VisualIllustration visualKey={card.lesson_content.visualKey} size="md" />
-                <span className="text-lg leading-tight">{card.title}</span>
+                <span className="text-lg leading-tight">{tl(card).title}</span>
               </>
             ) : (
               <Sunny className="w-16 h-16" />

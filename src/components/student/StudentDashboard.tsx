@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowRight, Lock } from 'lucide-react';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import { useApp } from '../../context/AppContext';
+import { useLanguage } from '../../i18n/useLanguage';
 import { MODULE_METADATA } from '../../data/seedLessons';
 import { completedLessonIds, doneToday, nextLesson, streakDays } from '../../services/progress';
 import { ModuleCategory } from '../../types/database';
@@ -15,14 +16,15 @@ export const StudentDashboard: React.FC = () => {
   const { activeStudent, currentUser, lessons, records, setSelectedCategory, setStartLessonId, setScreen } =
     useApp();
   const { speak } = useAccessibility();
+  const { t, tl } = useLanguage();
 
   if (!activeStudent) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-5">
         <Sunny className="w-28 h-28 mx-auto" />
-        <p className="text-2xl font-extrabold">Let’s find your picture first.</p>
+        <p className="text-2xl font-extrabold">{t('Let’s find your picture first.')}</p>
         <button type="button" onClick={() => setScreen('student_select')} className="btn-step px-8 text-xl">
-          Choose who is learning
+          {t('Choose who is learning')}
         </button>
       </div>
     );
@@ -38,7 +40,7 @@ export const StudentDashboard: React.FC = () => {
   const open = (cat: ModuleCategory, lessonId: string | null = null) => {
     setSelectedCategory(cat);
     setStartLessonId(lessonId);
-    speak(`Opening ${MODULE_METADATA[cat].title}`);
+    speak(t('Opening {subject}', { subject: t(MODULE_METADATA[cat].title) }));
     setScreen('student_module');
   };
 
@@ -50,7 +52,7 @@ export const StudentDashboard: React.FC = () => {
             name={activeStudent.avatar === 'star' ? 'ui_star' : activeStudent.avatar}
             className="w-16 h-16 sm:w-20 sm:h-20"
           />
-          <h1 className="text-4xl sm:text-5xl font-extrabold leading-none">Hi, {activeStudent.name}!</h1>
+          <h1 className="text-4xl sm:text-5xl font-extrabold leading-none">{t('Hi, {name}!', { name: activeStudent.name })}</h1>
         </div>
         {currentUser?.role !== 'student' && (
           <button
@@ -58,7 +60,7 @@ export const StudentDashboard: React.FC = () => {
             onClick={() => setScreen('student_select')}
             className="touch-target px-4 font-bold text-sky-700 hover:underline cursor-pointer"
           >
-            Change learner
+            {t('Change learner')}
           </button>
         )}
       </div>
@@ -78,11 +80,11 @@ export const StudentDashboard: React.FC = () => {
             />
             <span className="space-y-4 min-w-0">
               <span className="block">
-                <span className="block text-lg">Your next step</span>
-                <span className="block font-extrabold text-3xl sm:text-4xl leading-tight">{next.title}</span>
+                <span className="block text-lg">{t('Your next step')}</span>
+                <span className="block font-extrabold text-3xl sm:text-4xl leading-tight">{tl(next).title}</span>
               </span>
               <span className="inline-flex items-center gap-2 rounded-2xl px-6 py-3 font-extrabold text-xl" style={{ backgroundColor: '#ffc233', color: '#151e47' }}>
-                Go
+                {t('Go')}
                 <ArrowRight className="w-6 h-6" aria-hidden="true" />
               </span>
             </span>
@@ -90,17 +92,17 @@ export const StudentDashboard: React.FC = () => {
         ) : (
           <div className="panel p-8 flex items-center gap-5">
             <Picture name="ui_trophy" className="w-24 h-24" />
-            <p className="text-2xl font-extrabold">You finished every lesson! Pick any one to play again.</p>
+            <p className="text-2xl font-extrabold">{t('You finished every lesson! Pick any one to play again.')}</p>
           </div>
         )}
 
         <div className="panel p-6 flex flex-col justify-center gap-5">
           <div>
-            <h2 className="text-xl font-extrabold">Today’s stars</h2>
+            <h2 className="text-xl font-extrabold">{t('Today’s stars')}</h2>
             <div
               className="flex gap-2 mt-2"
               role="img"
-              aria-label={`${Math.min(today, DAILY_GOAL)} of ${DAILY_GOAL} stars today`}
+              aria-label={t('{count} of {total} stars today', { count: Math.min(today, DAILY_GOAL), total: DAILY_GOAL })}
             >
               {Array.from({ length: DAILY_GOAL }, (_, i) => (
                 <Picture
@@ -112,21 +114,23 @@ export const StudentDashboard: React.FC = () => {
             </div>
             <p className="mt-2 text-slate-700">
               {today >= DAILY_GOAL
-                ? 'You got all three. Well done!'
-                : `Play ${DAILY_GOAL - today} more ${DAILY_GOAL - today === 1 ? 'activity' : 'activities'}.`}
+                ? t('You got all three. Well done!')
+                : DAILY_GOAL - today === 1
+                  ? t('Play {n} more activity.', { n: 1 })
+                  : t('Play {n} more activities.', { n: DAILY_GOAL - today })}
             </p>
           </div>
           {streak > 0 && (
             <p className="flex items-center gap-2 text-lg font-bold">
               <Picture name="ui_fire" className="w-8 h-8" />
-              {streak} {streak === 1 ? 'day' : 'days'} in a row
+              {streak === 1 ? t('{n} day in a row', { n: 1 }) : t('{n} days in a row', { n: streak })}
             </p>
           )}
         </div>
       </div>
 
       <section className="space-y-4">
-        <h2 className="text-2xl font-extrabold">Choose what to learn</h2>
+        <h2 className="text-2xl font-extrabold">{t('Choose what to learn')}</h2>
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
           {SUBJECTS.map((cat) => {
             const meta = MODULE_METADATA[cat];
@@ -143,12 +147,12 @@ export const StudentDashboard: React.FC = () => {
               >
                 <span className="flex items-start justify-between">
                   <Picture name={meta.picture} className="w-16 h-16 sm:w-20 sm:h-20" />
-                  {!allowed && <Lock className="w-6 h-6 text-slate-500" aria-label="Paused by your teacher" />}
+                  {!allowed && <Lock className="w-6 h-6 text-slate-500" aria-label={t('Paused by your teacher')} />}
                 </span>
                 <span className="block">
-                  <span className="block font-extrabold text-xl sm:text-2xl leading-tight">{meta.title}</span>
+                  <span className="block font-extrabold text-xl sm:text-2xl leading-tight">{t(meta.title)}</span>
                   <span className="block text-slate-600 mt-1">
-                    {allowed ? `${count} of ${all.length} done` : 'Your teacher paused this'}
+                    {allowed ? t('{count} of {total} done', { count, total: all.length }) : t('Your teacher paused this')}
                   </span>
                 </span>
                 <span className="block h-3 rounded-full bg-slate-100 overflow-hidden mt-auto">

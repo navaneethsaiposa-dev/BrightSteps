@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { Language, translate } from '../i18n';
 import { audioService } from '../services/audioService';
 import { dataService } from '../services/dataService';
 import { AccessibilitySettings } from '../types/database';
@@ -6,6 +7,8 @@ import { AccessibilitySettings } from '../types/database';
 interface AccessibilityContextValue {
   settings: AccessibilitySettings;
   updateSettings: (partial: Partial<AccessibilitySettings>) => void;
+  /** Changes the language and says hello in it. */
+  setLanguage: (language: Language) => void;
   lastCaption: string;
   speak: (text: string, force?: boolean) => void;
   repeatLast: () => void;
@@ -22,17 +25,19 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
   const [settings, setSettings] = useState<AccessibilitySettings>(() =>
     dataService.getAccessibilitySettings()
   );
-  const [lastCaption, setLastCaption] = useState<string>("Let's learn together!");
+  const [lastCaption, setLastCaption] = useState<string>(() =>
+    translate(settings.language, "Let's learn together!")
+  );
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [allVoices, setAllVoices] = useState<SpeechSynthesisVoice[]>([]);
 
   useEffect(() => {
     audioService.onCaption((caption) => {
       setLastCaption(caption);
     });
     audioService.onSpeaking(setIsSpeaking);
-    return audioService.onVoices(setVoices);
+    return audioService.onVoices(setAllVoices);
   }, []);
 
   useEffect(() => {
@@ -46,6 +51,7 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
     });
 
     const root = document.documentElement;
+    root.lang = settings.language;
     root.classList.remove('font-normal', 'font-large', 'font-xlarge');
     root.classList.add(`font-${settings.fontSize}`);
 
@@ -63,6 +69,13 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
     setSettings((prev) => ({ ...prev, ...partial }));
   };
 
+  const setLanguage = (language: Language) => {
+    updateSettings({ language });
+    audioService.speak(translate(language, 'Hello! I am Sunny. Let us learn together.'));
+  };
+
+  const voices = allVoices.filter((v) => v.lang.toLowerCase().startsWith(settings.language));
+
   const speak = (text: string, force = false) => {
     audioService.speak(text, { force });
   };
@@ -78,6 +91,7 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
       value={{
         settings,
         updateSettings,
+        setLanguage,
         lastCaption,
         speak,
         repeatLast,

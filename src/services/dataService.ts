@@ -77,6 +77,7 @@ export function ensureSeeded(): void {
 }
 
 export const DEFAULT_ACCESSIBILITY: AccessibilitySettings = {
+  language: 'en',
   fontSize: 'normal',
   theme: 'calm',
   reducedMotion: false,
@@ -160,10 +161,8 @@ export const dataService = {
   },
 
   getAccessibilitySettings(): AccessibilitySettings {
-    return readStorage<AccessibilitySettings>(
-      STORAGE_KEYS.ACCESSIBILITY,
-      DEFAULT_ACCESSIBILITY
-    );
+    // Settings saved by an older version may miss newer choices
+    return { ...DEFAULT_ACCESSIBILITY, ...readStorage<Partial<AccessibilitySettings>>(STORAGE_KEYS.ACCESSIBILITY, {}) };
   },
 
   saveAccessibilitySettings(settings: AccessibilitySettings): void {

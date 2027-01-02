@@ -1,5 +1,7 @@
 import React from 'react';
 import { PICTURES } from '../../data/pictures';
+import { pictureLabel } from '../../i18n';
+import { useLanguage } from '../../i18n/useLanguage';
 
 interface VisualIllustrationProps {
   visualKey: string;
@@ -21,6 +23,7 @@ export const VisualIllustration: React.FC<VisualIllustrationProps> = ({
   colourHex,
   label,
 }) => {
+  const { lang } = useLanguage();
   const sizeClass = SIZE_CLASSES[size];
 
   // Crisp Geometric Shapes SVG
@@ -29,7 +32,7 @@ export const VisualIllustration: React.FC<VisualIllustrationProps> = ({
       <div
         className={`${sizeClass} rounded-3xl bg-slate-50 flex items-center justify-center shrink-0`}
         role="img"
-        aria-label={label || `${visualKey} shape`}
+        aria-label={label || pictureLabel('shape', visualKey, lang)}
       >
         <svg viewBox="0 0 100 100" className="w-[80%] h-[80%]">
           {visualKey === 'circle' && (
@@ -79,7 +82,7 @@ export const VisualIllustration: React.FC<VisualIllustrationProps> = ({
         className={`${sizeClass} rounded-3xl border-4 border-slate-300 shrink-0`}
         style={{ backgroundColor: fill }}
         role="img"
-        aria-label={label || `${visualKey} colour`}
+        aria-label={label || pictureLabel('colour', visualKey, lang)}
       >
       </div>
     );

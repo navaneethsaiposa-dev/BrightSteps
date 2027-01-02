@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useAccessibility } from '../../context/AccessibilityContext';
+import { useLanguage } from '../../i18n/useLanguage';
 import { Sunny } from '../common/Sunny';
 
 /** Slow breathing with Sunny: four seconds in, four seconds out. Nothing is scored. */
 export const CalmCorner: React.FC = () => {
   const { speak } = useAccessibility();
+  const { t } = useLanguage();
   const [on, setOn] = useState(false);
   const [breathIn, setBreathIn] = useState(true);
 
@@ -16,7 +18,7 @@ export const CalmCorner: React.FC = () => {
   }, [on]);
 
   useEffect(() => {
-    if (on) speak(breathIn ? 'Breathe in' : 'Breathe out');
+    if (on) speak(breathIn ? t('Breathe in') : t('Breathe out'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on, breathIn]);
 
@@ -28,7 +30,7 @@ export const CalmCorner: React.FC = () => {
         </motion.div>
       </div>
       <p className="text-4xl font-extrabold">
-        {on ? (breathIn ? 'Breathe in' : 'Breathe out') : 'Breathe slowly with Sunny'}
+        {on ? (breathIn ? t('Breathe in') : t('Breathe out')) : t('Breathe slowly with Sunny')}
       </p>
       <button
         type="button"
@@ -38,7 +40,7 @@ export const CalmCorner: React.FC = () => {
         }}
         className={`btn-step px-9 text-xl ${on ? 'btn-plain' : 'btn-sun'}`}
       >
-        {on ? 'I feel calm now' : 'Start'}
+        {on ? t('I feel calm now') : t('Start')}
       </button>
     </div>
   );

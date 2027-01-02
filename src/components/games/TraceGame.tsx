@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Eraser } from 'lucide-react';
 import { useAccessibility } from '../../context/AccessibilityContext';
+import { useLanguage } from '../../i18n/useLanguage';
 import { audioService } from '../../services/audioService';
 import { Celebration } from './Celebration';
 import { useFinish } from './useFinish';
@@ -16,6 +17,7 @@ const INKS = ['#3450dd', '#b9266a', '#0b7a53', '#c2470f'];
 /** Draw over a big letter with a finger or mouse. Done when most of the letter is covered. */
 export const TraceGame: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const { speak } = useAccessibility();
+  const { t } = useLanguage();
   const { result, finish, reset } = useFinish();
   const [set, setSet] = useState<keyof typeof SETS>('A to Z');
   const [index, setIndex] = useState(0);
@@ -26,6 +28,9 @@ export const TraceGame: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const targets = useRef<Array<{ x: number; y: number; hit: boolean }>>([]);
   const last = useRef<{ x: number; y: number } | null>(null);
   const glyph = SETS[set][index];
+
+  const instruction =
+    set === 'A to Z' ? t('Draw over the letter {glyph}', { glyph }) : t('Draw over the number {glyph}', { glyph });
 
   const clear = useCallback(() => {
     ink2d.current?.getContext('2d')?.clearRect(0, 0, SIZE, SIZE);
@@ -53,7 +58,7 @@ export const TraceGame: React.FC<{ onDone: () => void }> = ({ onDone }) => {
     };
     // Wait for the letter font, or the shape would be a different one
     document.fonts.load(`700 100px "Atkinson Hyperlegible"`, glyph).then(draw, draw);
-    speak(`Draw over the ${set === 'A to Z' ? 'letter' : 'number'} ${glyph}.`);
+    speak(instruction);
     return () => {
       live = false;
     };
@@ -110,7 +115,7 @@ export const TraceGame: React.FC<{ onDone: () => void }> = ({ onDone }) => {
     return (
       <Celebration
         result={result}
-        nextLabel={index < SETS[set].length - 1 ? `Next: ${SETS[set][index + 1]}` : 'More games'}
+        nextLabel={index < SETS[set].length - 1 ? t('Next: {glyph}', { glyph: SETS[set][index + 1] }) : t('More games')}
         onNext={() => {
           if (index === SETS[set].length - 1) return onDone();
           reset();
@@ -130,7 +135,7 @@ export const TraceGame: React.FC<{ onDone: () => void }> = ({ onDone }) => {
           width={SIZE}
           height={SIZE}
           role="img"
-          aria-label={`Drawing area for ${glyph}`}
+          aria-label={t('Drawing area for {glyph}', { glyph })}
           className="absolute inset-0 w-full h-full touch-none cursor-crosshair opacity-80"
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -143,8 +148,8 @@ export const TraceGame: React.FC<{ onDone: () => void }> = ({ onDone }) => {
         />
       </div>
       <div className="space-y-6">
-        <h2 className="text-3xl font-extrabold">Draw over the {set === 'A to Z' ? 'letter' : 'number'} {glyph}</h2>
-        <div className="h-4 rounded-full bg-slate-200 overflow-hidden" role="progressbar" aria-label="Letter covered" aria-valuenow={Math.round(covered * 100)} aria-valuemin={0} aria-valuemax={100}>
+        <h2 className="text-3xl font-extrabold">{instruction}</h2>
+        <div className="h-4 rounded-full bg-slate-200 overflow-hidden" role="progressbar" aria-label={t('Letter covered')} aria-valuenow={Math.round(covered * 100)} aria-valuemin={0} aria-valuemax={100}>
           <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${Math.min(100, (covered / 0.8) * 100)}%` }} />
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -152,7 +157,7 @@ export const TraceGame: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             <button
               key={c}
               type="button"
-              aria-label={['Blue', 'Pink', 'Green', 'Orange'][i]}
+              aria-label={t(['Blue', 'Pink', 'Green', 'Orange'][i])}
               aria-pressed={ink === c}
               onClick={() => setInk(c)}
               style={{ backgroundColor: c }}
@@ -161,7 +166,7 @@ export const TraceGame: React.FC<{ onDone: () => void }> = ({ onDone }) => {
           ))}
           <button type="button" onClick={clear} className="btn-step btn-plain px-5 flex items-center gap-2">
             <Eraser className="w-5 h-5" aria-hidden="true" />
-            Start again
+            {t('Start again')}
           </button>
         </div>
         <div className="flex gap-2">
@@ -176,7 +181,7 @@ export const TraceGame: React.FC<{ onDone: () => void }> = ({ onDone }) => {
               }}
               className={`touch-target px-5 rounded-full font-bold cursor-pointer ${set === s ? 'bg-slate-900 text-white' : 'bg-white border border-slate-300'}`}
             >
-              {s}
+              {t(s)}
             </button>
           ))}
         </div>

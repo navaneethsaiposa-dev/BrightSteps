@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import { useApp } from '../../context/AppContext';
+import { useLanguage } from '../../i18n/useLanguage';
 import { audioService } from '../../services/audioService';
 import { scoreFor } from '../../services/progress';
 import { Activity, AdaptiveFeedback, Lesson, Reward } from '../../types/database';
@@ -16,6 +17,7 @@ export interface GameResult {
 export function useFinish() {
   const { recordAttemptAndAdapt } = useApp();
   const { speak } = useAccessibility();
+  const { t } = useLanguage();
   const [result, setResult] = useState<GameResult | null>(null);
   const startedAt = useRef(Date.now());
   const busy = useRef(false);
@@ -33,7 +35,7 @@ export function useFinish() {
     busy.current = true;
     const score = params.score ?? scoreFor(params.wrong);
     audioService.playCelebration();
-    speak('Great job! You won a star!');
+    speak(t('Great job! You won a star!'));
     try {
       const res = await recordAttemptAndAdapt({
         lesson: params.lesson,

@@ -1,5 +1,8 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useApp } from '../../context/AppContext';
+import { rewardText } from '../../i18n';
+import { useLanguage } from '../../i18n/useLanguage';
 import { Sunny } from '../common/Sunny';
 import { Picture } from '../common/VisualIllustration';
 import { GameResult } from './useFinish';
@@ -12,6 +15,8 @@ export const Celebration: React.FC<{
   onNext: () => void;
   onAgain: () => void;
 }> = ({ result, nextLabel, onNext, onAgain }) => {
+  const { lessons } = useApp();
+  const { lang, t } = useLanguage();
   const extras = result.rewards.filter((r) => r.reward_type !== 'star');
   return (
     <div className="panel p-6 sm:p-10 text-center space-y-6 overflow-hidden">
@@ -29,24 +34,24 @@ export const Celebration: React.FC<{
           </motion.div>
         ))}
       </div>
-      <h2 className="text-4xl sm:text-5xl font-extrabold">Great job!</h2>
+      <h2 className="text-4xl sm:text-5xl font-extrabold">{t('Great job!')}</h2>
       {extras.map((r) => (
         <p key={r.id} className="inline-flex items-center gap-3 mx-2 text-xl font-bold">
           <Picture name={REWARD_PICTURE[r.reward_type]} className="w-10 h-10" />
-          {r.reward_name}
+          {rewardText(r.reward_name, lang, lessons)}
         </p>
       ))}
       {result.feedback && result.feedback.reason !== 'unchanged' && (
-        <p className="text-lg text-slate-700">{result.feedback.message}</p>
+        <p className="text-lg text-slate-700">{t(result.feedback.message)}</p>
       )}
       {!result.saved && (
         <p role="alert" className="font-bold text-amber-800">
-          We could not save this star. Please ask a grown-up to check the internet.
+          {t('We could not save this star. Please ask a grown-up to check the internet.')}
         </p>
       )}
       <div className="flex flex-wrap justify-center gap-4 pt-2">
         <button type="button" onClick={onAgain} className="btn-step btn-plain px-7 text-xl">
-          Play again
+          {t('Play again')}
         </button>
         <button type="button" onClick={onNext} autoFocus className="btn-step btn-go px-9 text-xl">
           {nextLabel}
