@@ -573,6 +573,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const deleteCustomLesson = async (lesson: Lesson) => {
     await dataService.deleteLesson(lesson.id);
     setLessons((prev) => prev.filter((l) => l.id !== lesson.id));
+    // Older undo steps could bring the deleted lesson back
+    setUndoStack([]);
+    setRedoStack([]);
     showNotice(`Deleted "${lesson.title}"`);
   };
 

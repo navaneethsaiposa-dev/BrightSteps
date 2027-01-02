@@ -4,7 +4,7 @@ import { useAccessibility } from '../../context/AccessibilityContext';
 import { useApp } from '../../context/AppContext';
 import { buildCustomActivity, MODULE_METADATA } from '../../data/seedLessons';
 import { audioService } from '../../services/audioService';
-import { completedLessonIds } from '../../services/progress';
+import { completedLessonIds, isSubjectOpen } from '../../services/progress';
 import { Lesson } from '../../types/database';
 import { Sunny } from '../common/Sunny';
 import { Picture, VisualIllustration } from '../common/VisualIllustration';
@@ -145,7 +145,7 @@ export const ModuleWorkspace: React.FC = () => {
   );
 
   useEffect(() => {
-    if (!lesson || mode !== 'learn') return;
+    if (!lesson || mode !== 'learn' || !activeStudent || !isSubjectOpen(activeStudent, selectedCategory)) return;
     speak(steps.length > 0 ? steps[step]?.audioText || lesson.audio_reference : lesson.audio_reference);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson?.id, mode, step]);
@@ -167,6 +167,25 @@ export const ModuleWorkspace: React.FC = () => {
       All subjects
     </button>
   );
+
+  // The home page and the address bar can open any subject, so check here too
+  if (!activeStudent || !isSubjectOpen(activeStudent, selectedCategory)) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-12 text-center space-y-5">
+        <Sunny className="w-28 h-28 mx-auto" />
+        <p className="text-2xl font-extrabold">
+          {activeStudent ? 'Your teacher paused this subject. Let’s pick another one!' : 'Let’s find your picture first.'}
+        </p>
+        <button
+          type="button"
+          onClick={() => setScreen(activeStudent ? 'student_dashboard' : 'student_select')}
+          className="btn-step px-8 text-xl"
+        >
+          {activeStudent ? 'All subjects' : 'Choose who is learning'}
+        </button>
+      </div>
+    );
+  }
 
   if (!lesson) {
     return (

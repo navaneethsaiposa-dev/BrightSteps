@@ -51,6 +51,11 @@ update public.users set role = 'admin', approved = true where email = 'you@gmail
 3. Sign in on the **Admin & Teacher** page. The **Accounts** tab approves teachers and gives
    each student a teacher.
 
+**Before the email sender is connected (step 2):** Supabase only emails members of your own
+Supabase team. Register with the same email you use for Supabase. If that email has a link instead of a
+code, open the link once (the page it opens may not load, which is fine), then run the SQL above
+and sign in with your password.
+
 ## Phone numbers
 Phone numbers are checked for the right format only. SMS codes need a paid SMS provider
 connected to Supabase, so the app verifies by email.

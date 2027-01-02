@@ -1,4 +1,4 @@
-import { LearningRecord, Lesson, ModuleCategory } from '../types/database';
+import { LearningRecord, Lesson, ModuleCategory, StudentProfile } from '../types/database';
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
@@ -23,6 +23,14 @@ export function completedLessonIds(records: LearningRecord[]): Set<string> {
   return new Set(
     records.filter((r) => r.completion_status === 'completed').map((r) => r.lesson_id)
   );
+}
+
+/** False when the teacher paused this subject. An empty list means nothing is paused. */
+export function isSubjectOpen(
+  student: Pick<StudentProfile, 'assigned_modules'>,
+  subject: ModuleCategory
+): boolean {
+  return student.assigned_modules.length === 0 || student.assigned_modules.includes(subject);
 }
 
 /** First unfinished lesson, starting from the subject practised most recently. */

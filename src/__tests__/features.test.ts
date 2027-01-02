@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { pickPairs } from '../components/games/LessonGame';
 import { PICTURES } from '../data/pictures';
 import { buildCustomActivity, INITIAL_LESSONS, NUMBER_LESSONS } from '../data/seedLessons';
-import { nextLesson, scoreFor, shuffled, streakDays } from '../services/progress';
+import { isSubjectOpen, nextLesson, scoreFor, shuffled, streakDays } from '../services/progress';
 import { LearningRecord, Lesson } from '../types/database';
 
 const record = (completed_at: string, over: Partial<LearningRecord> = {}): LearningRecord => ({
@@ -99,5 +99,16 @@ describe('progress', () => {
     const items = [1, 2, 3, 4, 5, 6];
     expect(shuffled(items, 'a')).toEqual(shuffled(items, 'a'));
     expect([...shuffled(items, 'a')].sort()).toEqual(items);
+  });
+});
+
+describe('paused subjects', () => {
+  it('opens only the subjects the teacher left on', () => {
+    expect(isSubjectOpen({ assigned_modules: ['alphabets'] }, 'alphabets')).toBe(true);
+    expect(isSubjectOpen({ assigned_modules: ['alphabets'] }, 'numbers')).toBe(false);
+  });
+
+  it('treats an empty list as nothing paused', () => {
+    expect(isSubjectOpen({ assigned_modules: [] }, 'numbers')).toBe(true);
   });
 });
