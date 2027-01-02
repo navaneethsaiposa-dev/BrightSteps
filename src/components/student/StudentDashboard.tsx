@@ -4,6 +4,7 @@ import { useAccessibility } from '../../context/AccessibilityContext';
 import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../i18n/useLanguage';
 import { MODULE_METADATA } from '../../data/seedLessons';
+import { dateOnly, goalProgress, sortGoals } from '../../services/goals';
 import { completedLessonIds, doneToday, nextLesson, streakDays } from '../../services/progress';
 import { ModuleCategory } from '../../types/database';
 import { Sunny } from '../common/Sunny';
@@ -13,7 +14,7 @@ const DAILY_GOAL = 3;
 const SUBJECTS = Object.keys(MODULE_METADATA) as ModuleCategory[];
 
 export const StudentDashboard: React.FC = () => {
-  const { activeStudent, currentUser, lessons, records, setSelectedCategory, setStartLessonId, setScreen } =
+  const { activeStudent, currentUser, goals, lessons, records, setSelectedCategory, setStartLessonId, setScreen } =
     useApp();
   const { speak } = useAccessibility();
   const { t, tl } = useLanguage();
@@ -36,6 +37,17 @@ export const StudentDashboard: React.FC = () => {
   const next = nextLesson(lessons, mine, subjects);
   const today = doneToday(mine);
   const streak = streakDays(mine);
+  // No dates here, so a child never feels late. A reached goal stays for the rest of that day.
+  const myGoals = sortGoals(
+    goals.filter((g) => g.student_id === activeStudent.id).map((g) => goalProgress(g, mine))
+  )
+    .filter((p) => !p.reachedAt || dateOnly(new Date(p.reachedAt)) === dateOnly(new Date()))
+    .flatMap((p) =>
+      p.goal.category && p.goal.target && subjects.includes(p.goal.category)
+        ? [{ id: p.goal.id, category: p.goal.category, target: p.goal.target, done: p.done }]
+        : []
+    )
+    .slice(0, 2);
 
   const open = (cat: ModuleCategory, lessonId: string | null = null) => {
     setSelectedCategory(cat);
@@ -128,6 +140,36 @@ export const StudentDashboard: React.FC = () => {
           )}
         </div>
       </div>
+
+      {myGoals.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="text-2xl font-extrabold">{myGoals.length === 1 ? t('My goal') : t('My goals')}</h2>
+          <div className="grid sm:grid-cols-2 gap-4">
+            {myGoals.map((g) => (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => open(g.category)}
+                className="panel p-5 text-left flex items-center gap-4 cursor-pointer transition-transform hover:-translate-y-1"
+              >
+                <Picture name={g.done >= g.target ? 'ui_trophy' : MODULE_METADATA[g.category].picture} className="w-16 h-16 shrink-0" />
+                <span className="flex-1 min-w-0 space-y-2">
+                  <span className="block font-extrabold text-xl leading-tight">{t(MODULE_METADATA[g.category].title)}</span>
+                  <span className="block text-slate-700">
+                    {g.done >= g.target ? t('You reached your goal!') : t('{count} of {total} done', { count: g.done, total: g.target })}
+                  </span>
+                  <span className="block h-3 rounded-full bg-slate-100 overflow-hidden">
+                    <span
+                      className="block h-full rounded-full"
+                      style={{ width: `${(g.done / g.target) * 100}%`, backgroundColor: MODULE_METADATA[g.category].accentColor }}
+                    />
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="space-y-4">
         <h2 className="text-2xl font-extrabold">{t('Choose what to learn')}</h2>

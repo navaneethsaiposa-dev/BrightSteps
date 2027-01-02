@@ -9,6 +9,7 @@ import {
   AdaptiveFeedback,
   AuthDoor,
   DifficultyLevel,
+  LearningGoal,
   LearningRecord,
   Lesson,
   ModuleCategory,
@@ -50,6 +51,7 @@ interface AppContextValue {
   activities: Activity[];
   records: LearningRecord[];
   rewards: Reward[];
+  goals: LearningGoal[];
   isLoading: boolean;
   isOffline: boolean;
   refreshAll: (quiet?: boolean) => Promise<void>;
@@ -93,6 +95,9 @@ interface AppContextValue {
   updateLessonItem: (lesson: Lesson) => Promise<void>;
   deleteCustomLesson: (lesson: Lesson) => Promise<void>;
   toggleActivityEnabled: (activity: Activity) => Promise<void>;
+  /** Adds a goal, or saves changes to one. */
+  saveGoal: (goal: LearningGoal) => Promise<void>;
+  deleteGoal: (goal: LearningGoal) => Promise<void>;
   // Global & contextual Undo/Redo
   canUndo: boolean;
   canRedo: boolean;
@@ -144,6 +149,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [activities, setActivities] = useState<Activity[]>([]);
   const [records, setRecords] = useState<LearningRecord[]>([]);
   const [rewards, setRewards] = useState<Reward[]>([]);
+  const [goals, setGoals] = useState<LearningGoal[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isOffline, setIsOffline] = useState(
     typeof navigator !== 'undefined' ? !navigator.onLine : false
@@ -238,14 +244,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (dataService.isCloudMode() && studentIds.length === 0) {
         setRecords([]);
         setRewards([]);
+        setGoals([]);
         return;
       }
-      const [loadedRecords, loadedRewards] = await Promise.all([
+      const [loadedRecords, loadedRewards, loadedGoals] = await Promise.all([
         dataService.getLearningRecords(studentIds.length > 0 ? studentIds : undefined),
         dataService.getRewards(studentIds.length > 0 ? studentIds : undefined),
+        dataService.getGoals(studentIds),
       ]);
       setRecords(loadedRecords);
       setRewards(loadedRewards);
+      setGoals(loadedGoals);
     } finally {
       setIsLoading(false);
     }
@@ -598,6 +607,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const putGoal = async (goal: LearningGoal) => {
+    const saved = await dataService.saveGoal(goal);
+    setGoals((prev) => [...prev.filter((g) => g.id !== saved.id), saved]);
+  };
+  const dropGoal = async (goal: LearningGoal) => {
+    await dataService.deleteGoal(goal.id);
+    setGoals((prev) => prev.filter((g) => g.id !== goal.id));
+  };
+
+  const saveGoal = async (goal: LearningGoal) => {
+    const previous = goals.find((g) => g.id === goal.id);
+    await putGoal(goal);
+    pushUndoable({
+      label: previous ? 'Change goal' : 'Add goal',
+      undo: () => (previous ? putGoal(previous) : dropGoal(goal)),
+      redo: () => putGoal(goal),
+    });
+  };
+
+  const deleteGoal = async (goal: LearningGoal) => {
+    await dropGoal(goal);
+    pushUndoable({ label: 'Delete goal', undo: () => putGoal(goal), redo: () => dropGoal(goal) });
+  };
+
   const canUndo = undoStack.length > 0;
   const canRedo = redoStack.length > 0;
   const undoLabel = undoStack[undoStack.length - 1]?.label || 'Nothing to undo';
@@ -671,6 +704,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         activities,
         records,
         rewards,
+        goals,
         isLoading,
         isOffline,
         refreshAll,
@@ -689,6 +723,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updateLessonItem,
         deleteCustomLesson,
         toggleActivityEnabled,
+        saveGoal,
+        deleteGoal,
         canUndo,
         canRedo,
         undoLabel,

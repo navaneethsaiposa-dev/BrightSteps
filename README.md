@@ -22,6 +22,8 @@ You need [Node.js](https://nodejs.org) 20 or newer.
 - **Rewards:** stars, badges and days in a row.
 - **Levels:** games get harder or easier from the child's own answers. Teachers can switch this off.
 - **Parents and teachers:** progress charts, history, download to Excel (CSV), print, and private notes.
+- **Goals:** teachers set goals for each child, either lessons to finish in a subject or something in their
+  own words. Parents follow them, and the child sees subject goals on the home page.
 - **Teachers:** add lessons with a picture picker, pause lessons or games, manage students.
 - **Admin:** approve teachers and give each student a teacher.
 - **Accounts:** emails are confirmed with a code, a parent confirms each student, and weak passwords

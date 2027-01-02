@@ -179,6 +179,20 @@ export interface StudentMessage {
   created_at: string;
 }
 
+export interface LearningGoal {
+  id: string;
+  student_id: string;
+  /** Null for a goal in the teacher's own words, which the teacher marks as reached. */
+  category: ModuleCategory | null;
+  /** Lessons to finish; only with a category. */
+  target: number | null;
+  title: string;
+  /** YYYY-MM-DD */
+  due_date: string;
+  achieved_at: string | null;
+  created_at: string;
+}
+
 export interface Reward {
   id: string;
   student_id: string;

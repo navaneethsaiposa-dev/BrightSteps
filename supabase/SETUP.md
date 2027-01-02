@@ -7,6 +7,7 @@ so only steps 2, 3, 4 and 6 are left. Until then, use `npm run demo` to try the 
 1. Create a **new** project at https://supabase.com.
 2. Open **SQL Editor > New query**, paste all of `supabase/schema.sql`, and press **Run**.
    (An older version of this schema does not match the app. Use a new project.)
+3. Do the same with `supabase/goals.sql`, which adds learning goals.
 
 ## 2. Connect an email sender (SMTP)
 Supabase's built-in sender only reaches members of your own Supabase team, so students and

@@ -10,6 +10,7 @@ import {
   Redo2,
   RefreshCw,
   RotateCcw,
+  Target,
   Undo2,
   UserCog,
   Users,
@@ -18,11 +19,12 @@ import { useApp } from '../../context/AppContext';
 import { dataService } from '../../services/dataService';
 import { AccountsPanel } from './AccountsPanel';
 import { AnalyticsPanel } from './AnalyticsPanel';
+import { GoalsPanel } from './GoalsPanel';
 import { LessonManagerPanel } from './LessonManagerPanel';
 import { NotesPanel } from './NotesPanel';
 import { StudentManagerPanel } from './StudentManagerPanel';
 
-type PortalTab = 'overview' | 'students' | 'analytics' | 'history' | 'notes' | 'lessons' | 'accounts';
+type PortalTab = 'overview' | 'students' | 'goals' | 'analytics' | 'history' | 'notes' | 'lessons' | 'accounts';
 
 export const PortalDashboard: React.FC = () => {
   const {
@@ -94,6 +96,7 @@ export const PortalDashboard: React.FC = () => {
       ? [{ id: 'accounts' as const, label: 'Accounts', icon: <UserCog className="w-5 h-5" /> }]
       : []),
     { id: 'students', label: isTeacher ? 'Students' : 'My Child', icon: <Users className="w-5 h-5" /> },
+    { id: 'goals', label: 'Goals', icon: <Target className="w-5 h-5" /> },
     { id: 'analytics', label: 'Progress', icon: <BarChart3 className="w-5 h-5" /> },
     { id: 'history', label: 'History', icon: <History className="w-5 h-5" /> },
     { id: 'notes', label: 'Notes', icon: <MessageCircle className="w-5 h-5" /> },
@@ -246,6 +249,8 @@ export const PortalDashboard: React.FC = () => {
           {activeTab === 'students' && (
             <StudentManagerPanel isTeacher={isTeacher} records={scopedRecords} />
           )}
+
+          {activeTab === 'goals' && <GoalsPanel isTeacher={isTeacher} />}
 
           {activeTab === 'analytics' && (
             <AnalyticsPanel students={students} records={scopedRecords} />

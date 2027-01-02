@@ -1,6 +1,7 @@
 import { INITIAL_ACTIVITIES, INITIAL_LESSONS } from '../data/seedLessons';
 import {
   DEMO_USERS,
+  INITIAL_GOALS,
   INITIAL_RECORDS,
   INITIAL_REWARDS,
   INITIAL_STUDENTS,
@@ -9,6 +10,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
   AccessibilitySettings,
   Activity,
+  LearningGoal,
   LearningRecord,
   Lesson,
   Reward,
@@ -28,6 +30,7 @@ export const STORAGE_KEYS = {
   ACTIVE_STUDENT_ID: 'bs_active_student_v1',
   ACCESSIBILITY: 'bs_accessibility_v1',
   MESSAGES: 'bs_messages_v1',
+  GOALS: 'bs_goals_v1',
   OUTBOX: 'bs_outbox_v1',
   CLOUD_CACHE: 'bs_cloud_cache_v1',
 };
@@ -73,6 +76,9 @@ export function ensureSeeded(): void {
   }
   if (!localStorage.getItem(STORAGE_KEYS.REWARDS)) {
     writeStorage(STORAGE_KEYS.REWARDS, INITIAL_REWARDS);
+  }
+  if (!localStorage.getItem(STORAGE_KEYS.GOALS)) {
+    writeStorage(STORAGE_KEYS.GOALS, INITIAL_GOALS);
   }
 }
 
@@ -524,6 +530,47 @@ export const dataService = {
     const all = readStorage<Reward[]>(STORAGE_KEYS.REWARDS, INITIAL_REWARDS);
     writeStorage(STORAGE_KEYS.REWARDS, [created, ...all]);
     return created;
+  },
+
+  // --- GOALS set by teachers ---
+  async getGoals(studentIds: string[]): Promise<LearningGoal[]> {
+    ensureSeeded();
+    if (supabase) {
+      const { data, error } = await supabase.from('learning_goals').select('*').in('student_id', studentIds);
+      if (error) return readCloudCache<LearningGoal[]>('goals') || [];
+      writeCloudCache('goals', data);
+      return data as LearningGoal[];
+    }
+    return readStorage<LearningGoal[]>(STORAGE_KEYS.GOALS, INITIAL_GOALS).filter((g) =>
+      studentIds.includes(g.student_id)
+    );
+  },
+
+  /** Adds a goal, or replaces the one with the same id. */
+  async saveGoal(goal: LearningGoal): Promise<LearningGoal> {
+    if (supabase) {
+      const { data, error } = await supabase.from('learning_goals').upsert(goal).select().single();
+      if (error?.code === 'PGRST205') {
+        throw new Error('Goals are not set up in the database yet. Please run supabase/goals.sql.');
+      }
+      if (error || !data) throw new Error('Could not save the goal. Please check your internet and try again.');
+      return data as LearningGoal;
+    }
+    const rest = readStorage<LearningGoal[]>(STORAGE_KEYS.GOALS, INITIAL_GOALS).filter((g) => g.id !== goal.id);
+    writeStorage(STORAGE_KEYS.GOALS, [...rest, goal]);
+    return goal;
+  },
+
+  async deleteGoal(goalId: string): Promise<void> {
+    if (supabase) {
+      const { error } = await supabase.from('learning_goals').delete().eq('id', goalId);
+      if (error) throw new Error('Could not delete the goal. Please try again.');
+      return;
+    }
+    writeStorage(
+      STORAGE_KEYS.GOALS,
+      readStorage<LearningGoal[]>(STORAGE_KEYS.GOALS, INITIAL_GOALS).filter((g) => g.id !== goalId)
+    );
   },
 
   // --- NOTES between teacher and parent ---
