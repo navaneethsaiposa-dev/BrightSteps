@@ -1,9 +1,6 @@
-import { INITIAL_LESSONS } from '../data/seedLessons';
-import { Lesson } from '../types/database';
+import { LessonWords } from './lessonWords';
 
-// The letters stay English, because this subject teaches the English alphabet.
-// Each word is shown with its Hindi meaning.
-const LETTERS: Record<string, [meaning: string, hint: string]> = {
+const LETTERS: LessonWords['letters'] = {
   A: ['सेब', 'एक मीठा लाल फल।'],
   B: ['गेंद', 'एक गोल खिलौना, जिसे उछालते और मारते हैं।'],
   C: ['बिल्ली', 'एक प्यारा पालतू जानवर, जो म्याऊँ बोलता है।'],
@@ -32,12 +29,12 @@ const LETTERS: Record<string, [meaning: string, hint: string]> = {
   Z: ['ज़ेब्रा', 'काली और सफ़ेद धारियों वाला जानवर।'],
 };
 
-export const HINDI_NUMBERS = [
+const NUMBERS = [
   'एक', 'दो', 'तीन', 'चार', 'पाँच', 'छह', 'सात', 'आठ', 'नौ', 'दस',
   'ग्यारह', 'बारह', 'तेरह', 'चौदह', 'पंद्रह', 'सोलह', 'सत्रह', 'अठारह', 'उन्नीस', 'बीस',
 ];
 
-const SHAPES: Record<string, [name: string, like: string, text: string]> = {
+const SHAPES: LessonWords['shapes'] = {
   circle: ['गोला', 'घड़ी या सूरज जैसा', 'गोला पूरा गोल होता है। इसमें कोई कोना नहीं होता।'],
   square: ['वर्ग', 'खिड़की या डिब्बे जैसा', 'वर्ग की चारों भुजाएँ बराबर होती हैं।'],
   rectangle: ['आयत', 'दरवाज़े या किताब जैसा', 'आयत में दो लंबी और दो छोटी भुजाएँ होती हैं।'],
@@ -46,7 +43,7 @@ const SHAPES: Record<string, [name: string, like: string, text: string]> = {
   oval: ['अंडाकार', 'अंडे या गुब्बारे जैसा', 'अंडाकार खिंचे हुए गोले जैसा दिखता है।'],
 };
 
-const COLOURS: Record<string, [name: string, like: string, text: string]> = {
+const COLOURS: LessonWords['colours'] = {
   red: ['लाल', 'सेब जैसा', 'पके हुए सेब का रंग लाल होता है।'],
   blue: ['नीला', 'आसमान और समुद्र जैसा', 'साफ़ आसमान का रंग नीला होता है।'],
   green: ['हरा', 'पत्ते जैसा', 'ताज़े पत्तों का रंग हरा होता है।'],
@@ -57,16 +54,7 @@ const COLOURS: Record<string, [name: string, like: string, text: string]> = {
   white: ['सफ़ेद', 'बादल और दूध जैसा', 'दूध का रंग सफ़ेद होता है।'],
 };
 
-const GROUPS: Record<string, string> = {
-  Fruits: 'फल',
-  Vegetables: 'सब्ज़ियाँ',
-  Animals: 'जानवर',
-  Vehicles: 'गाड़ियाँ',
-  'Household objects': 'घर की चीज़ें',
-  'School objects': 'स्कूल की चीज़ें',
-};
-
-const OBJECTS: Record<string, [name: string, text: string]> = {
+const OBJECTS: LessonWords['objects'] = {
   'obj-apple': ['सेब', 'एक कुरकुरा और मीठा फल।'],
   'obj-banana': ['केला', 'एक नरम पीला फल, जिसे छीलकर खाते हैं।'],
   'obj-grapes': ['अंगूर', 'गुच्छे में लगे छोटे, रसीले फल।'],
@@ -93,7 +81,7 @@ const OBJECTS: Record<string, [name: string, text: string]> = {
   'obj-scissors': ['रबर', 'इससे पेंसिल की गलती मिटाते हैं।'],
 };
 
-const DAILY: Record<string, { title: string; text: string; steps: Array<[title: string, instruction: string]> }> = {
+const DAILY: LessonWords['daily'] = {
   'washing-hands': {
     title: 'हाथ धोना',
     text: '6 आसान कदमों में अपने हाथ साफ़ रखो।',
@@ -199,65 +187,50 @@ const DAILY: Record<string, { title: string; text: string; steps: Array<[title: 
   },
 };
 
-export const stepAudioHi = (n: number, title: string) => `कदम ${n}: ${title}।`;
-
-function toHindi(lesson: Lesson): Lesson {
-  const c = lesson.lesson_content;
-  const make = (title: string, primary: string, secondary: string, text: string, audio: string, description = text): Lesson => ({
-    ...lesson,
-    title,
-    description,
-    audio_reference: audio,
-    lesson_content: { ...c, primaryLabel: primary, secondaryLabel: secondary, oneLineExplanation: text },
-  });
-  switch (lesson.category) {
-    case 'alphabets': {
-      const [meaning, hint] = LETTERS[c.primaryLabel];
-      const word = `${c.exampleWord} (${meaning})`;
-      return make(
-        `${c.primaryLabel} से ${word}`,
-        c.primaryLabel,
-        word,
-        hint,
-        `${c.primaryLabel}। ${c.primaryLabel} से ${c.exampleWord}, यानी ${meaning}। ${hint}`
-      );
-    }
-    case 'numbers': {
-      const n = c.numericValue!;
-      const word = HINDI_NUMBERS[n - 1];
-      return make(
-        `${n} — ${word}`,
-        String(n),
-        word,
-        n === 1 ? 'यहाँ सिर्फ़ एक है। इसे छुओ!' : `हर तस्वीर को छुओ और ${n} तक गिनो।`,
-        n === 1 ? 'एक। यहाँ सिर्फ़ एक है।' : `${word}। चलो, ${word} तक गिनें।`
-      );
-    }
-    case 'shapes': {
-      const [name, like, text] = SHAPES[c.visualKey];
-      return make(name, name, like, text, `इस आकार का नाम है ${name}। ${text} यह ${like} दिखता है।`);
-    }
-    case 'colours': {
-      const [name, like, text] = COLOURS[c.visualKey];
-      return make(name, name, like, text, `यह रंग ${name} है। ${text}`);
-    }
-    case 'objects': {
-      const [name, text] = OBJECTS[lesson.id.replace('lesson-', '')];
-      return make(name, name, GROUPS[c.subCategory!], text, `${name}। ${text}`);
-    }
-    case 'daily_life': {
-      const d = DAILY[lesson.id.replace('lesson-daily-', '')];
-      const hi = make(d.title, d.title, `${d.steps.length} आसान कदम`, d.text, `${d.title}। ${d.text}`);
-      hi.lesson_content.steps = c.steps!.map((s, i) => ({
-        ...s,
-        title: d.steps[i][0],
-        instruction: d.steps[i][1],
-        audioText: stepAudioHi(s.stepNumber, d.steps[i][0]),
-      }));
-      return hi;
-    }
-  }
-}
-
-export const ENGLISH_BY_ID = new Map(INITIAL_LESSONS.map((l) => [l.id, l]));
-export const HINDI_BY_ID = new Map(INITIAL_LESSONS.map((l) => [l.id, toHindi(l)]));
+/** Hindi for the built-in lessons and their games. */
+export const LESSONS_HI: LessonWords = {
+  letters: LETTERS,
+  numbers: NUMBERS,
+  shapes: SHAPES,
+  colours: COLOURS,
+  objects: OBJECTS,
+  daily: DAILY,
+  say: {
+    letterTitle: (letter, word) => `${letter} से ${word}`,
+    letter: (letter, word, meaning, hint) => `${letter}। ${letter} से ${word}, यानी ${meaning}। ${hint}`,
+    countText: (n) => (n === 1 ? 'यहाँ सिर्फ़ एक है। इसे छुओ!' : `हर तस्वीर को छुओ और ${n} तक गिनो।`),
+    count: (n, word) => (n === 1 ? 'एक। यहाँ सिर्फ़ एक है।' : `${word}। चलो, ${word} तक गिनें।`),
+    shape: (name, like, text) => `इस आकार का नाम है ${name}। ${text} यह ${like} दिखता है।`,
+    colour: (name, text) => `यह रंग ${name} है। ${text}`,
+    named: (name, text) => `${name}। ${text}`,
+    stepCount: (n) => `${n} आसान कदम`,
+    step: (n, title) => `कदम ${n}: ${title}।`,
+  },
+  games: {
+    order: (title) => [
+      `"${title}" के कदम सही क्रम में लगाओ!`,
+      `चलो, "${title}" के कदम पहले से आखिरी तक लगाएँ।`,
+      'सोचो, पहले क्या करते हैं, फिर क्या, और आखिर में क्या।',
+    ],
+    count: (n) => [
+      'यहाँ कितनी चीज़ें हैं?',
+      'चलो, साथ में गिनें। यहाँ कितनी चीज़ें हैं?',
+      `हर तस्वीर को छुओ और ${n} तक गिनो।`,
+    ],
+    whatIsThis: ['इस तस्वीर में क्या है?', 'तस्वीर को ध्यान से देखो। इसमें क्या है?'],
+    add: (a, b) => [
+      `${a} + ${b} कितने होते हैं?`,
+      `चलो, जोड़ें! ${a} और ${b} कितने होते हैं?`,
+      `पहले ${a} गिनो, फिर ${b} और गिनो!`,
+    ],
+    firstLetter: (word, letter) => [
+      `“${word}” शब्द किस अक्षर से शुरू होता है?`,
+      `तस्वीर देखो। ${word} शब्द किस अक्षर से शुरू होता है?`,
+      `धीरे-धीरे बोलो: ${word}। यह शब्द ${letter} से शुरू होता है!`,
+    ],
+    findShape: (name) => [`${name} आकार ढूँढो!`, `${name} आकार को छुओ।`],
+    findColour: (name) => [`${name} रंग ढूँढो!`, `${name} रंग को छुओ।`],
+  },
+  shapeLabel: (name) => `${name} आकार`,
+  colourLabel: (name) => `${name} रंग`,
+};

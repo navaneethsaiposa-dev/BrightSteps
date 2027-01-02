@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { useAccessibility } from '../../context/AccessibilityContext';
-import { LANGUAGES } from '../../i18n';
+import { LANGUAGE_HEADING, LANGUAGES } from '../../i18n';
 import { useLanguage } from '../../i18n/useLanguage';
 
 function Choice<T extends string>({
@@ -78,8 +78,8 @@ export const SettingsDialog: React.FC = () => {
           </button>
         </div>
 
-        {/* Both names, so the way back is always readable */}
-        <Choice label="Language / भाषा" value={settings.language} options={LANGUAGES} onChange={setLanguage} />
+        {/* All names, so the way back is always readable */}
+        <Choice label={LANGUAGE_HEADING} value={settings.language} options={LANGUAGES} onChange={setLanguage} />
         <Choice
           label={t('Text size')}
           value={settings.fontSize}

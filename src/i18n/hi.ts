@@ -186,6 +186,7 @@ export const HI: Record<string, string> = {
   'Say it again': 'फिर से बोलो',
   'Turn voice off': 'आवाज़ बंद करें',
   'Turn voice on': 'आवाज़ चालू करें',
+  'Change language': 'भाषा बदलें',
   'Language, text size, colours and voice': 'भाषा, अक्षरों का आकार, रंग और आवाज़',
   'My portal': 'मेरा पोर्टल',
   'Sign out': 'साइन आउट',

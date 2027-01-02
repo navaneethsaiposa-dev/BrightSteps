@@ -3,7 +3,7 @@ import { ArrowRight, GraduationCap, UserRound } from 'lucide-react';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import { useApp } from '../../context/AppContext';
 import { MODULE_METADATA } from '../../data/seedLessons';
-import { LANGUAGES } from '../../i18n';
+import { LANGUAGE_HEADING, LANGUAGES } from '../../i18n';
 import { useLanguage } from '../../i18n/useLanguage';
 import { ModuleCategory } from '../../types/database';
 import { Sunny } from '../common/Sunny';
@@ -30,7 +30,7 @@ export const WelcomeScreen: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-14 grid lg:grid-cols-[1fr_1.15fr] gap-10 lg:gap-14 items-center">
       <section className="space-y-6">
-        <div role="group" aria-label="Language / भाषा" className="flex gap-2">
+        <div role="group" aria-label={LANGUAGE_HEADING} className="flex flex-wrap gap-2">
           {LANGUAGES.map((l) => (
             <button
               key={l.id}
@@ -97,7 +97,7 @@ export const WelcomeScreen: React.FC = () => {
                   <Sunny className="bob absolute -top-20 w-20 h-20" happy />
                 )}
                 <Picture name={meta.picture} className="w-12 h-12" />
-                <span className="font-extrabold text-sm lg:text-base leading-tight text-center">
+                <span className="font-extrabold text-sm xl:text-base leading-tight text-center">
                   {t(meta.title)}
                 </span>
               </button>

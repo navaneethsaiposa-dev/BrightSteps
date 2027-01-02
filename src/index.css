@@ -2,8 +2,8 @@
 @import "./theme-dark.css";
 
 @theme {
-  --font-sans: 'Atkinson Hyperlegible', 'Baloo 2 Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-display: 'Baloo 2 Variable', 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-sans: 'Atkinson Hyperlegible', 'Baloo 2 Variable', 'Baloo Tammudu 2 Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Baloo 2 Variable', 'Baloo Tammudu 2 Variable', 'Atkinson Hyperlegible', system-ui, sans-serif;
 
   /* BrightSteps cobalt replaces Tailwind's sky everywhere */
   --color-sky-50: #eff3ff;
@@ -55,8 +55,8 @@ h2 {
   letter-spacing: -0.01em;
 }
 
-/* Hindi has marks above and below the letters, so lines need more room */
-:lang(hi):is(h1, h2, h3, .leading-none, .leading-tight, .leading-snug, .leading-\[0\.98\]) {
+/* Hindi and Telugu have marks above and below the letters, so lines need more room */
+:is(:lang(hi), :lang(te)):is(h1, h2, h3, .leading-none, .leading-tight, .leading-snug, .leading-\[0\.98\]) {
   line-height: 1.3;
   letter-spacing: normal;
 }

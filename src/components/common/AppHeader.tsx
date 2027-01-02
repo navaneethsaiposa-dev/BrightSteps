@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import { AppScreen, useApp } from '../../context/AppContext';
-import { LANGUAGES } from '../../i18n';
+import { Language, LANGUAGES } from '../../i18n';
 import { useLanguage } from '../../i18n/useLanguage';
 import { SettingsDialog } from './SettingsDialog';
 import { Sunny } from './Sunny';
@@ -36,7 +36,6 @@ export const AppHeader: React.FC = () => {
   const { screen, setScreen, activeStudent, currentUser, openAuth, signOut, isOffline, historyNotice } =
     useApp();
 
-  const otherLanguage = LANGUAGES.find((l) => l.id !== settings.language)!;
   const inLearning = TABS.some((t) => t.screen === screen || t.also === screen);
   const isAdult = currentUser && currentUser.role !== 'student';
 
@@ -98,15 +97,21 @@ export const AppHeader: React.FC = () => {
               </span>
             )}
             {/* Small phones have no room here; the start page and settings offer it too */}
-            <button
-              type="button"
-              lang={otherLanguage.id}
-              onClick={() => setLanguage(otherLanguage.id)}
-              className={`${iconButton} !hidden sm:!flex`}
-            >
+            <label className={`${iconButton} !hidden sm:!flex`}>
               <Languages className="w-5 h-5" aria-hidden="true" />
-              {otherLanguage.label}
-            </button>
+              <select
+                aria-label={t('Change language')}
+                value={settings.language}
+                onChange={(e) => setLanguage(e.target.value as Language)}
+                className="touch-target bg-transparent font-bold cursor-pointer"
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.id} value={l.id} lang={l.id}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button type="button" onClick={repeatLast} className={iconButton} aria-label={t('Say it again')} title={t('Say it again')}>
               <Repeat className="w-5 h-5" />
             </button>

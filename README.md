@@ -26,10 +26,10 @@ You need [Node.js](https://nodejs.org) 20 or newer.
 - **Admin:** approve teachers and give each student a teacher.
 - **Accounts:** emails are confirmed with a code, a parent confirms each student, and weak passwords
   are refused.
-- **Languages:** the child's screens, lessons, games and voice work in English and Hindi. The words are
-  in `src/i18n`, and a test fails if a new text has no Hindi. Sign-in and the adult portal are in English.
-  Hindi speech needs a Hindi voice: Chrome and Edge usually have one online, or add one in Windows Speech
-  settings. Without it the words are shown on screen.
+- **Languages:** the child's screens, lessons, games and voice work in English, Hindi and Telugu. The words are
+  in `src/i18n`, and a test fails if a text is missing in any language. Sign-in and the adult portal are in English.
+  Speech needs a voice for that language. Microsoft Edge usually has Hindi and Telugu voices online, and
+  Chrome usually has Hindi. Without one the words are shown on screen.
 - **Easier to use:** text size, day, warm, night and high-contrast colours, voice choice, less movement.
 - **Offline:** a signed-in child can keep learning. Results are sent when the internet returns.
 
@@ -39,4 +39,4 @@ The email sender and the first admin are explained in [supabase/SETUP.md](supaba
 
 ## Credits
 
-Pictures: Microsoft Fluent Emoji (MIT). Fonts: Baloo 2 and Atkinson Hyperlegible (OFL).
+Pictures: Microsoft Fluent Emoji (MIT). Fonts: Baloo 2, Baloo Tammudu 2 and Atkinson Hyperlegible (OFL).

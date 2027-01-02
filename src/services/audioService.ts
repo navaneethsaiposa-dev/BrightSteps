@@ -1,10 +1,10 @@
 // Cross-browser Web Speech API + gentle Web Audio API sound synthesis
 // Works across Chrome, Edge, Firefox, and Safari with safe fallbacks.
 
-import { Language, languageOf } from '../i18n';
+import { Language, LANGUAGES, languageOf } from '../i18n';
 
-const VOICE_LANGUAGE: Record<Language, RegExp> = { en: /^en/i, hi: /^hi/i };
-const DEFAULT_LOCALE: Record<Language, string> = { en: 'en-IN', hi: 'hi-IN' };
+const VOICE_LANGUAGE: Record<Language, RegExp> = { en: /^en/i, hi: /^hi/i, te: /^te/i };
+const DEFAULT_LOCALE: Record<Language, string> = { en: 'en-IN', hi: 'hi-IN', te: 'te-IN' };
 
 class AudioService {
   private audioCtx: AudioContext | null = null;
@@ -52,7 +52,7 @@ class AudioService {
   /** Browsers load voices late, so this reports them now and again when they arrive. */
   public onVoices(cb: (voices: SpeechSynthesisVoice[]) => void): () => void {
     if (!this.isSpeechSupported()) return () => {};
-    const report = () => cb([...this.voicesFor('en'), ...this.voicesFor('hi')]);
+    const report = () => cb(LANGUAGES.flatMap((l) => this.voicesFor(l.id)));
     report();
     window.speechSynthesis.addEventListener?.('voiceschanged', report);
     return () => window.speechSynthesis.removeEventListener?.('voiceschanged', report);
@@ -105,7 +105,7 @@ class AudioService {
     if (!this.speechEnabled && !options?.force) return;
     this.stopSpeech();
     const lang = languageOf(text);
-    // An English voice cannot read Hindi letters, so it is never used as a stand-in.
+    // A voice cannot read the letters of another language, so it is never used as a stand-in.
     // An empty list only means the browser has not loaded its voices yet.
     const supported = this.isSpeechSupported();
     if (!supported || (window.speechSynthesis.getVoices().length > 0 && this.voicesFor(lang).length === 0)) {
