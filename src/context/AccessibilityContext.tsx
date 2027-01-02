@@ -65,6 +65,10 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
     }
   }, [settings]);
 
+  useEffect(() => {
+    if (settings.audioEnabled) audioService.prepare(settings.language);
+  }, [settings.language, settings.audioEnabled]);
+
   const updateSettings = (partial: Partial<AccessibilitySettings>) => {
     setSettings((prev) => ({ ...prev, ...partial }));
   };

@@ -30,8 +30,8 @@ You need [Node.js](https://nodejs.org) 20 or newer.
   are refused.
 - **Languages:** the child's screens, lessons, games and voice work in English, Hindi and Telugu. The words are
   in `src/i18n`, and a test fails if a text is missing in any language. Sign-in and the adult portal are in English.
-  Speech needs a voice for that language. Microsoft Edge usually has Hindi and Telugu voices online, and
-  Chrome usually has Hindi. Without one the words are shown on screen.
+  Hindi and Telugu speech is recorded and comes with the app, so it works on any device; see
+  `scripts/voice`. Lessons a teacher writes in those languages need a voice on the device, or the words are shown.
 - **Easier to use:** text size, day, warm, night and high-contrast colours, voice choice, less movement.
 - **Offline:** a signed-in child can keep learning. Results are sent when the internet returns.
 
@@ -42,3 +42,4 @@ The email sender and the first admin are explained in [supabase/SETUP.md](supaba
 ## Credits
 
 Pictures: Microsoft Fluent Emoji (MIT). Fonts: Baloo 2, Baloo Tammudu 2 and Atkinson Hyperlegible (OFL).
+Hindi and Telugu voices: Piper, trained on AI4Bharat Rasa and IndicVoices-R (CC BY 4.0).

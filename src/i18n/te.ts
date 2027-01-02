@@ -210,6 +210,7 @@ export const TE: Record<string, string> = {
   Slow: 'నెమ్మది',
   Voice: 'గొంతు',
   'Best voice on this device': 'ఈ పరికరంలో ఉత్తమ గొంతు',
+  'BrightSteps voice': 'BrightSteps గొంతు',
   'Try it': 'విని చూడండి',
   'This device has no English voice installed, so the words are shown on screen instead.':
     'ఈ బ్రౌజర్‌లో తెలుగు గొంతు లేదు, కాబట్టి మాటలు తెరపై కనిపిస్తాయి. తెలుగు గొంతు కోసం Microsoft Edge లో ఇంటర్నెట్‌తో తెరవండి.',

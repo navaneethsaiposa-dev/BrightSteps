@@ -111,7 +111,7 @@ export const SettingsDialog: React.FC = () => {
           onChange={(speechRate) => updateSettings({ speechRate })}
         />
 
-        {voices.length > 0 ? (
+        {voices.length > 0 || settings.language !== 'en' ? (
           <div>
             <label htmlFor="voice" className="block font-bold mb-2">
               {t('Voice')}
@@ -123,7 +123,7 @@ export const SettingsDialog: React.FC = () => {
                 onChange={(e) => updateSettings({ voiceName: e.target.value })}
                 className="touch-target flex-1 min-w-0 px-3 rounded-2xl border-2 border-slate-300"
               >
-                <option value="">{t('Best voice on this device')}</option>
+                <option value="">{settings.language === 'en' ? t('Best voice on this device') : t('BrightSteps voice')}</option>
                 {voices.map((v) => (
                   <option key={v.name} value={v.name}>
                     {v.name}

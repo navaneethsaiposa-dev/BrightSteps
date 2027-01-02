@@ -1,10 +1,15 @@
 // Cross-browser Web Speech API + gentle Web Audio API sound synthesis
 // Works across Chrome, Edge, Firefox, and Safari with safe fallbacks.
 
-import { Language, LANGUAGES, languageOf } from '../i18n';
+import { Language, LANGUAGES, languageOf, Translated } from '../i18n';
+import { wordsOf } from '../i18n/phrases';
+import { loadRecordings, recordingOf } from './recordedVoice';
 
 const VOICE_LANGUAGE: Record<Language, RegExp> = { en: /^en/i, hi: /^hi/i, te: /^te/i };
 const DEFAULT_LOCALE: Record<Language, string> = { en: 'en-IN', hi: 'hi-IN', te: 'te-IN' };
+
+/** Playing this inside a tap lets iPhones play the recording that is ready a moment later. */
+const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 
 class AudioService {
   private audioCtx: AudioContext | null = null;
@@ -17,6 +22,10 @@ class AudioService {
   private captionTimer: number | null = null;
   // Chrome can stop mid-sentence if nothing holds on to the utterance
   private current: SpeechSynthesisUtterance | null = null;
+  private player: HTMLAudioElement | null = null;
+  private names = new Set<string>();
+  /** Goes up with each new speech or stop, so a recording that loads late is not played. */
+  private turn = 0;
   private onSpeakingCallback: ((speaking: boolean) => void) | null = null;
   private onCaptionCallback: ((text: string) => void) | null = null;
 
@@ -39,6 +48,16 @@ class AudioService {
     } else {
       this.stopCalmBackground();
     }
+  }
+
+  /** Downloads the recordings early, so the first tap speaks at once. */
+  public prepare(lang: Language) {
+    if (lang !== 'en') loadRecordings(lang).catch(() => {});
+  }
+
+  /** Children's names are not recorded; a greeting is spoken without them. */
+  public setNames(names: string[]) {
+    this.names = new Set(names.flatMap(wordsOf));
   }
 
   public onCaption(cb: (text: string) => void) {
@@ -79,6 +98,8 @@ class AudioService {
   }
 
   public stopSpeech() {
+    this.turn += 1;
+    this.player?.pause();
     if (this.speakTimer !== null) window.clearTimeout(this.speakTimer);
     if (this.captionTimer !== null) window.clearTimeout(this.captionTimer);
     this.onSpeakingCallback?.(false);
@@ -105,6 +126,38 @@ class AudioService {
     if (!this.speechEnabled && !options?.force) return;
     this.stopSpeech();
     const lang = languageOf(text);
+    const ownChoice = this.isSpeechSupported() && this.voicesFor(lang).some((v) => v.name === this.voiceName);
+    if (lang === 'en' || ownChoice) this.speakWithDevice(text, lang);
+    else this.speakRecorded(text, lang);
+  }
+
+  private async speakRecorded(text: string, lang: Translated) {
+    const turn = this.turn;
+    this.onSpeakingCallback?.(true);
+    if (!this.player) {
+      this.player = new Audio(SILENCE);
+      this.player.play().catch(() => {});
+    }
+    const player = this.player;
+    try {
+      const sound = await recordingOf(text, lang, this.names);
+      if (turn !== this.turn) return;
+      if (!sound) throw new Error('Not recorded');
+      URL.revokeObjectURL(player.src);
+      player.onended = () => {
+        if (turn === this.turn) this.onSpeakingCallback?.(false);
+      };
+      player.src = URL.createObjectURL(sound);
+      // Recorded at the slow speed
+      player.playbackRate = this.speechRate === 'slow' ? 1 : 1.18;
+      await player.play();
+    } catch {
+      // A lesson a teacher wrote, or no download yet: use the device's voice, or show the words
+      if (turn === this.turn) this.speakWithDevice(text, lang);
+    }
+  }
+
+  private speakWithDevice(text: string, lang: Language) {
     // A voice cannot read the letters of another language, so it is never used as a stand-in.
     // An empty list only means the browser has not loaded its voices yet.
     const supported = this.isSpeechSupported();

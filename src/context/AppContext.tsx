@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { MODULE_METADATA } from '../data/seedLessons';
 import { evaluateAdaptiveDifficulty } from '../services/adaptiveEngine';
 import { streakDays } from '../services/progress';
+import { audioService } from '../services/audioService';
 import { authService } from '../services/authService';
 import { dataService } from '../services/dataService';
 import {
@@ -284,6 +285,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const activeStudent =
     students.find((s) => s.id === activeStudentId) || students[0] || null;
+
+  useEffect(() => audioService.setNames(students.map((s) => s.name)), [students]);
 
   const selectActiveStudent = (studentId: string) => {
     setActiveStudentId(studentId);

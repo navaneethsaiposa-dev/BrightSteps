@@ -210,6 +210,7 @@ export const HI: Record<string, string> = {
   Slow: 'धीमी',
   Voice: 'आवाज़',
   'Best voice on this device': 'इस डिवाइस की सबसे अच्छी आवाज़',
+  'BrightSteps voice': 'BrightSteps की आवाज़',
   'Try it': 'सुनकर देखें',
   'This device has no English voice installed, so the words are shown on screen instead.':
     'इस ब्राउज़र में हिन्दी आवाज़ नहीं है, इसलिए शब्द स्क्रीन पर दिखेंगे। हिन्दी आवाज़ के लिए Chrome या Edge में खोलें, या Windows की Speech सेटिंग में Hindi आवाज़ जोड़ें।',
