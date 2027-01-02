@@ -1,157 +1,132 @@
 import React from 'react';
-import {
-  ArrowRight,
-  GraduationCap,
-  SlidersHorizontal,
-  Sparkles,
-  Volume2,
-} from 'lucide-react';
-import { motion } from 'framer-motion';
+import { ArrowRight, GraduationCap, UserRound } from 'lucide-react';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import { useApp } from '../../context/AppContext';
 import { MODULE_METADATA } from '../../data/seedLessons';
+import { LANGUAGE_HEADING, LANGUAGES } from '../../i18n';
+import { useLanguage } from '../../i18n/useLanguage';
 import { ModuleCategory } from '../../types/database';
-import { MascotBanner } from '../common/MascotBanner';
-import { VisualIllustration } from '../common/VisualIllustration';
+import { Sunny } from '../common/Sunny';
+import { Picture } from '../common/VisualIllustration';
 
-const CATEGORY_VISUALS: Record<ModuleCategory, string> = {
-  alphabets: 'apple',
-  numbers: 'star',
-  shapes: 'circle',
-  colours: 'rainbow',
-  objects: 'dog',
-  daily_life: 'wash_hands',
-};
+const SUBJECTS = Object.keys(MODULE_METADATA) as ModuleCategory[];
 
 export const WelcomeScreen: React.FC = () => {
-  const { speak, setSettingsOpen } = useAccessibility();
-  const { setScreen } = useApp();
+  const { speak, setLanguage } = useAccessibility();
+  const { lang, t } = useLanguage();
+  const { setScreen, openAuth, currentUser, setSelectedCategory, activeStudent } = useApp();
 
-  const introAudio =
-    'Welcome to BrightSteps! Let us learn together. Tap Start Learning to pick your profile and explore letters, numbers, shapes, colours, objects, and daily life skills.';
+  const start = () => {
+    speak(t("Let's learn together!"));
+    setScreen(currentUser?.role === 'student' ? 'student_dashboard' : 'student_select');
+  };
+
+  const openSubject = (cat: ModuleCategory) => {
+    setSelectedCategory(cat);
+    speak(`${t(MODULE_METADATA[cat].title)}. ${t(MODULE_METADATA[cat].subtitle)}`);
+    setScreen(activeStudent && currentUser ? 'student_module' : 'student_select');
+  };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-8">
-      {/* Hero Section */}
-      <motion.section
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bs-surface bg-white rounded-3xl border-2 border-sky-200 p-6 sm:p-10 shadow-md text-center space-y-6"
-      >
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sky-100 text-sky-900 text-sm font-extrabold">
-          <Sparkles className="w-4 h-4 text-sky-700" />
-          Project ID: 25SCP06 • Inclusive Self-Paced Learning
+    <div className="home max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-14 grid lg:grid-cols-[1fr_1.15fr] gap-10 lg:gap-14 items-center">
+      <section className="space-y-6">
+        <div role="group" aria-label={LANGUAGE_HEADING} className="flex flex-wrap gap-2">
+          {LANGUAGES.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              lang={l.id}
+              aria-pressed={lang === l.id}
+              onClick={() => setLanguage(l.id)}
+              className={`touch-target px-5 rounded-full font-bold text-lg cursor-pointer ${
+                lang === l.id ? 'bg-slate-900 text-white' : 'bg-white text-slate-800 border border-slate-300'
+              }`}
+            >
+              {l.label}
+            </button>
+          ))}
         </div>
-
-        <div className="flex flex-col items-center gap-3">
-          <img
-            src="/icon.svg"
-            alt="BrightSteps Mascot Logo"
-            className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl shadow-md"
-          />
-          <h1 className="text-3xl sm:text-5xl font-black text-slate-900 tracking-tight">
-            BrightSteps Learning
-          </h1>
-          <p className="text-lg sm:text-xl font-bold text-slate-600 max-w-2xl">
-            Simple visual lessons, friendly voice guidance, and fun games at your own pace.
-          </p>
-        </div>
-
-        <div className="max-w-2xl mx-auto">
-          <MascotBanner message="Let's learn together! Tap Start Learning when you are ready." />
-        </div>
-
-        {/* Primary CTA Buttons */}
-        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 pt-2">
-          <button
-            type="button"
-            onClick={() => {
-              speak("Let's learn together! Pick your profile.");
-              setScreen('student_select');
-            }}
-            className="touch-target px-8 py-5 rounded-3xl bg-sky-600 hover:bg-sky-700 text-white font-black text-xl sm:text-2xl flex items-center gap-3 shadow-lg cursor-pointer"
-          >
-            Start Learning
-            <ArrowRight className="w-7 h-7" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => speak(introAudio, true)}
-            className="touch-target px-6 py-5 rounded-3xl bg-emerald-100 hover:bg-emerald-200 text-emerald-950 font-extrabold text-lg flex items-center gap-2 border-2 border-emerald-300 cursor-pointer"
-          >
-            <Volume2 className="w-6 h-6" />
-            Audio Help
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="touch-target px-6 py-5 rounded-3xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-lg flex items-center gap-2 border-2 border-amber-300 cursor-pointer"
-          >
-            <SlidersHorizontal className="w-6 h-6" />
-            Accessibility
+        <h1 className="text-5xl sm:text-6xl xl:text-7xl font-extrabold leading-[0.98]">
+          {t('Learning, one bright step at a time')}
+        </h1>
+        <p className="text-xl text-slate-700 max-w-[34ch]">
+          {t('Picture lessons, a friendly voice and calm games for children who learn at their own pace.')}
+        </p>
+        <div className="flex flex-wrap gap-4">
+          <button type="button" onClick={start} className="btn-step btn-sun px-8 text-2xl flex items-center gap-3 min-h-[68px]">
+            {t('Start learning')}
+            <ArrowRight className="w-7 h-7" aria-hidden="true" />
           </button>
         </div>
-      </motion.section>
-
-      {/* Simple 3-Step Visual Guide */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {[
-          { step: '1', title: 'Pick Your Name', text: 'Choose your friendly animal profile.' },
-          { step: '2', title: 'Look & Listen', text: 'See big pictures and tap to hear words.' },
-          { step: '3', title: 'Earn Stars', text: 'Play calm games with unlimited tries.' },
-        ].map((item) => (
-          <div
-            key={item.step}
-            className="bs-surface bg-white rounded-3xl border-2 border-slate-200 p-5 flex items-center gap-4 shadow-xs"
-          >
-            <span className="w-12 h-12 rounded-2xl bg-sky-600 text-white font-black text-xl flex items-center justify-center shrink-0">
-              {item.step}
-            </span>
-            <div>
-              <h2 className="font-black text-lg text-slate-900">{item.title}</h2>
-              <p className="text-sm font-semibold text-slate-600">{item.text}</p>
-            </div>
+        {!currentUser && (
+          <div className="flex flex-wrap gap-x-6 gap-y-1 pt-2">
+            <button
+              type="button"
+              onClick={() => openAuth('family')}
+              className="touch-target font-bold text-sky-700 hover:underline flex items-center gap-2 cursor-pointer"
+            >
+              <UserRound className="w-5 h-5" aria-hidden="true" />
+              {t('Student & Parent Login')}
+            </button>
+            <button
+              type="button"
+              onClick={() => openAuth('staff')}
+              className="touch-target font-bold text-sky-700 hover:underline flex items-center gap-2 cursor-pointer"
+            >
+              <GraduationCap className="w-5 h-5" aria-hidden="true" />
+              {t('Admin & Teacher Login')}
+            </button>
           </div>
-        ))}
+        )}
       </section>
 
-      {/* Illustrated Learning Categories Preview */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-2xl font-black text-slate-900">What We Will Learn</h2>
-          <button
-            type="button"
-            onClick={() => setScreen('portal_auth')}
-            className="touch-target px-4 py-2.5 rounded-2xl bg-white border-2 border-slate-300 hover:bg-slate-50 font-extrabold text-sm flex items-center gap-2 cursor-pointer"
-          >
-            <GraduationCap className="w-5 h-5 text-sky-700" />
-            Teacher & Parent Login
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-          {(Object.keys(MODULE_METADATA) as ModuleCategory[]).map((cat) => {
+      {/* Sunny is the sun, and the six subjects are the planets around it */}
+      <section aria-label={t('What you can learn')}>
+        <div className="hidden sm:block relative w-full max-w-[38rem] aspect-square mx-auto">
+          <div className="absolute inset-[15%] rounded-full border-2 border-dashed" style={{ borderColor: 'var(--bs-line)' }} />
+          <div className="absolute inset-[30%] rounded-full border-2" style={{ borderColor: 'var(--bs-line)' }} />
+          <div
+            className="absolute inset-[33%] rounded-full"
+            style={{ background: 'radial-gradient(closest-side, rgb(255 194 51 / .55), transparent)' }}
+          />
+          <Sunny className="bob absolute inset-[37%] w-[26%] h-[26%]" happy />
+          {SUBJECTS.map((cat, i) => {
             const meta = MODULE_METADATA[cat];
+            const turn = ((i * 60 - 90) * Math.PI) / 180;
             return (
               <button
                 key={cat}
                 type="button"
-                onClick={() => {
-                  speak(`${meta.title}. ${meta.subtitle}`);
-                  setScreen('student_select');
-                }}
-                className={`student-card-btn bs-surface bg-white rounded-3xl border-2 ${meta.borderClass} p-4 flex flex-col items-center text-center gap-3 shadow-xs cursor-pointer`}
+                onClick={() => openSubject(cat)}
+                style={
+                  {
+                    '--c': meta.accentColor,
+                    left: `${50 + 36 * Math.cos(turn)}%`,
+                    top: `${50 + 36 * Math.sin(turn)}%`,
+                  } as React.CSSProperties
+                }
+                className="planet absolute w-[27%] h-[27%] -translate-x-1/2 -translate-y-1/2 px-3 flex flex-col items-center justify-center gap-1 cursor-pointer transition-transform hover:scale-105"
               >
-                <VisualIllustration visualKey={CATEGORY_VISUALS[cat]} size="md" />
-                <div>
-                  <p className="font-black text-base text-slate-900">{meta.title}</p>
-                  <p className="text-xs font-semibold text-slate-600 mt-0.5">{meta.shortTitle}</p>
-                </div>
+                <Picture drawn name={meta.picture} className="w-[38%] h-[38%]" />
+                <span className="font-extrabold text-base xl:text-lg leading-tight text-center">{t(meta.title)}</span>
               </button>
             );
           })}
+        </div>
+
+        <div className="sm:hidden grid grid-cols-2 gap-3">
+          {SUBJECTS.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => openSubject(cat)}
+              style={{ '--c': MODULE_METADATA[cat].accentColor } as React.CSSProperties}
+              className="beam !rounded-3xl p-4 min-h-20 flex items-center gap-3 text-left cursor-pointer"
+            >
+              <Picture drawn name={MODULE_METADATA[cat].picture} className="w-10 h-10" />
+              <span className="font-extrabold leading-tight min-w-0">{t(MODULE_METADATA[cat].title)}</span>
+            </button>
+          ))}
         </div>
       </section>
     </div>

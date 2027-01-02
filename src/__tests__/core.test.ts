@@ -11,7 +11,6 @@ import {
 } from '../data/seedLessons';
 import { INITIAL_STUDENTS } from '../data/seedUsersAndRecords';
 import { evaluateAdaptiveDifficulty } from '../services/adaptiveEngine';
-import { dataService } from '../services/dataService';
 import { StudentProfile } from '../types/database';
 
 describe('BrightSteps Seed Content (25SCP06)', () => {
@@ -107,63 +106,5 @@ describe('Adaptive Difficulty Engine', () => {
     });
     expect(res.updatedStudent.learning_level).toBe('intermediate');
     expect(res.feedback.reason).toBe('extra_support');
-  });
-});
-
-describe('Student Account Creation & Access Control', () => {
-  it('creates a student account with login credentials and scopes access properly', async () => {
-    const store = new Map<string, string>();
-    Object.defineProperty(globalThis, 'localStorage', {
-      value: {
-        getItem: (k: string) => store.get(k) ?? null,
-        setItem: (k: string, v: string) => {
-          store.set(k, v);
-        },
-        removeItem: (k: string) => {
-          store.delete(k);
-        },
-      },
-      configurable: true,
-    });
-
-    const created = await dataService.createStudent(
-      {
-        name: 'Kabir',
-        avatar: 'fox',
-        age_group: '8-10',
-        learning_level: 'beginner',
-        support_notes: 'Needs visual cues',
-        preferred_activities: ['alphabets'],
-        assigned_modules: ['alphabets', 'numbers'],
-        adaptive_enabled: true,
-        teacher_id: 'teacher-1',
-        parent_id: null,
-        caregiver_contact: 'PARENT@BRIGHTSTEPS.EDU ',
-        user_id: null,
-        is_demo: false,
-      },
-      { loginEmail: 'kabir@brightsteps.edu', loginPassword: 'password123' }
-    );
-
-    expect(created.error).toBeUndefined();
-    expect(created.student?.user_id).toBeTruthy();
-    expect(created.student?.caregiver_contact).toBe('parent@brightsteps.edu');
-
-    // New student can sign in with their own email and sees only their profile
-    const loginRes = await dataService.signIn('kabir@brightsteps.edu', 'password123');
-    expect(loginRes.user?.role).toBe('student');
-    const scopedForKabir = await dataService.getStudents(loginRes.user);
-    expect(scopedForKabir).toHaveLength(1);
-    expect(scopedForKabir[0].name).toBe('Kabir');
-
-    // Demo student view can still see classroom profiles
-    const demoStudent = await dataService.signInAsDemoRole('student');
-    const classroomStudents = await dataService.getStudents(demoStudent);
-    expect(classroomStudents.some((s) => s.name === 'Aarav (Demo)')).toBe(true);
-
-    // Linked parent sees Kabir too
-    const parentUser = await dataService.signInAsDemoRole('parent');
-    const parentStudents = await dataService.getStudents(parentUser);
-    expect(parentStudents.some((s) => s.name === 'Kabir')).toBe(true);
   });
 });

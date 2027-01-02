@@ -1,36 +1,47 @@
-# BrightSteps — Interactive Computer-Based Learning Tool (Project ID: 25SCP06)
+# BrightSteps (project 25SCP06)
 
-An inclusive, self-paced, cross-platform Progressive Web Application (PWA) designed for students with intellectual disabilities, accompanied by a role-based Teacher & Parent Monitoring Portal.
+Picture lessons, a friendly voice and calm games for children with intellectual disabilities,
+with separate pages for parents, teachers and the school admin.
 
-## Features
+## Start it
 
-- **Student Learning Portal**: Welcome screen with Sunny mascot, learner profile picker, 6 visual learning cards (Alphabets A–Z, Numbers 1–20, 6 Shapes, 8 Colours, 24 Everyday Objects across 6 categories, and 10 step-by-step Daily-Life Skills), rewards/badges, and zero timers/leaderboards.
-- **Reusable Game Engine**: Multiple-Choice, Matching, Identify the Object, Counting (with adaptive simple addition), and Daily-Life Sequence ordering games with unlimited attempts and positive encouragement.
-- **Adaptive Difficulty Engine**: Automatically adjusts between Beginner, Intermediate, and Advanced based on consecutive performance while allowing manual teacher overrides.
-- **Audio & Accessibility**: Web Speech API narration (with text caption fallback), gentle Web Audio chimes, Repeat Audio, Mute/Unmute, Font Size scaling, Calm/Warm/High-Contrast themes, and Reduced Motion mode.
-- **Teacher & Parent Portal**: Secure role-based login, Student Management, Lesson & Activity Management, real-time Recharts Analytics across learning domains, and Activity History.
-- **PWA & Cross-Platform**: Web App Manifest, Service Worker offline caching, and responsive layouts from 360px mobile to 1920px desktop.
+You need [Node.js](https://nodejs.org) 20 or newer.
 
-## Getting Started
+- **Windows:** double-click `start-brightsteps.bat`.
+- **Any computer:** `npm install`, then `npm run dev`. It opens at http://localhost:5173
 
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-2. Run locally:
-   ```bash
-   npm run dev
-   ```
-3. Run tests & production build:
-   ```bash
-   npm test
-   npm run build
-   ```
+`npm run dev` uses the live Supabase project and sends real emails.
+`npm run demo` uses sample accounts and shows codes on screen, so it needs no internet.
+`npm test` runs the tests and `npm run build` makes the files to publish.
 
-## Connecting Supabase (Optional Cloud Mode)
+## What is inside
 
-Out of the box, BrightSteps runs with a persistent local browser database seeded with sample demonstration accounts (`teacher@brightsteps.edu`, `parent@brightsteps.edu`, `student@brightsteps.edu`).
+- **Learn:** 94 lessons in six subjects, each with a picture, a voice and a game. The path of
+  stepping stones shows what is done and what comes next.
+- **Games:** memory cards, letter and number tracing, and a calm breathing corner.
+- **Rewards:** stars, badges and days in a row.
+- **Levels:** games get harder or easier from the child's own answers. Teachers can switch this off.
+- **Parents and teachers:** progress charts, history, download to Excel (CSV), print, and private notes.
+- **Goals:** teachers set goals for each child, either lessons to finish in a subject or something in their
+  own words. Parents follow them, and the child sees subject goals on the home page.
+- **Teachers:** add lessons with a picture picker, pause lessons or games, manage students.
+- **Admin:** approve teachers and give each student a teacher.
+- **Accounts:** emails are confirmed with a code, a parent confirms each student, and weak passwords
+  are refused.
+- **Languages:** the child's screens, lessons, games and voice work in English, Hindi, Telugu and Kannada. The words are
+  in `src/i18n`, and a test fails if a text is missing in any language. Sign-in and the adult portal are in English.
+  Hindi, Telugu and Kannada speech is recorded and comes with the app, so it works on any device; see
+  `scripts/voice`. Lessons a teacher writes in those languages need a voice on the device, or the words are shown.
+- **Easier to use:** text size, day, warm, night and high-contrast colours, voice choice, less movement.
+- **Offline:** a signed-in child can keep learning. Results are sent when the internet returns.
 
-To connect a live Supabase PostgreSQL backend:
-1. Run `supabase/schema.sql` in your Supabase SQL Editor.
-2. Copy `.env.example` to `.env` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+## Supabase
+
+The email sender and the first admin are explained in [supabase/SETUP.md](supabase/SETUP.md).
+
+## Credits
+
+Photos: Wikimedia Commons; each photographer and licence is listed in `public/photos/credits.html`.
+Drawn pictures: Microsoft Fluent Emoji (MIT). Fonts: Baloo 2, Baloo Tammudu 2, Baloo Tamma 2 and Atkinson Hyperlegible (OFL).
+Hindi and Telugu voices: Piper, trained on AI4Bharat Rasa and IndicVoices-R (CC BY 4.0).
+Kannada voice: Piper, trained on OpenSLR 79 by Google (CC BY-SA 4.0).

@@ -4,50 +4,43 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  server: { open: true },
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['icon.svg', 'icon-192.svg', 'icon-512.svg', 'apple-touch-icon.svg'],
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'BrightSteps — Inclusive Learning Tool (25SCP06)',
         short_name: 'BrightSteps',
         description:
           'Interactive computer-based learning tool for students with intellectual disabilities: literacy, numeracy, shapes, colours, everyday objects, and daily-life skills.',
-        theme_color: '#4A90E2',
-        background_color: '#FAFBFD',
+        theme_color: '#050A1C',
+        background_color: '#050A1C',
         display: 'standalone',
         orientation: 'any',
         start_url: '/',
         scope: '/',
         icons: [
           {
-            src: 'icon-192.svg',
+            src: 'icon-192.png',
             sizes: '192x192',
-            type: 'image/svg+xml',
+            type: 'image/png',
             purpose: 'any',
           },
           {
-            src: 'icon-512.svg',
+            src: 'icon-512.png',
             sizes: '512x512',
-            type: 'image/svg+xml',
-            purpose: 'any maskable',
+            type: 'image/png',
+            purpose: 'maskable',
           },
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest}'],
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-cache',
-              expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 },
-            },
-          },
-        ],
+        // Without this, the credits page would open the app instead
+        navigateFallbackDenylist: [/^\/photos\//],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,woff2,webp}'],
       },
     }),
   ],

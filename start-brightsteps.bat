@@ -1,0 +1,21 @@
+@echo off
+title BrightSteps
+cd /d "%~dp0"
+where node >nul 2>nul
+if errorlevel 1 (
+  echo BrightSteps needs Node.js. Install it from https://nodejs.org and run this again.
+  pause
+  exit /b 1
+)
+if not exist node_modules (
+  echo Getting BrightSteps ready. This takes a minute the first time...
+  call npm install
+  if errorlevel 1 (
+    echo The install did not finish. Check your internet and run this again.
+    pause
+    exit /b 1
+  )
+)
+echo BrightSteps opens in your browser. Keep this window open while you use it.
+call npm run dev
+pause

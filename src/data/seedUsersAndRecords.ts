@@ -1,6 +1,14 @@
-import { LearningRecord, Reward, StudentProfile, UserProfile } from '../types/database';
+import { LearningGoal, LearningRecord, Reward, StudentProfile, UserProfile } from '../types/database';
 
-export const DEMO_USERS: Array<UserProfile & { password?: string }> = [
+export const DEMO_USERS: UserProfile[] = [
+  {
+    id: 'admin-1',
+    name: 'School Admin (Demo)',
+    email: 'admin@brightsteps.edu',
+    role: 'admin',
+    consent_accepted: true,
+    consent_updated_at: '2026-11-20T08:45:00Z',
+  },
   {
     id: 'teacher-1',
     name: 'Ms. Priya Sharma (Demo Teacher)',
@@ -241,6 +249,29 @@ export const INITIAL_RECORDS: LearningRecord[] = [
     completion_status: 'completed',
     difficulty_at_attempt: 'advanced',
     completed_at: daysAgo(0),
+  },
+];
+
+export const INITIAL_GOALS: LearningGoal[] = [
+  {
+    id: 'goal-demo-1',
+    student_id: 'stu-demo-1',
+    category: 'numbers',
+    target: 3,
+    title: '',
+    due_date: daysAgo(-14).slice(0, 10),
+    achieved_at: null,
+    created_at: daysAgo(6),
+  },
+  {
+    id: 'goal-demo-2',
+    student_id: 'stu-demo-1',
+    category: null,
+    target: null,
+    title: 'Washes hands before lunch without a reminder',
+    due_date: daysAgo(-21).slice(0, 10),
+    achieved_at: null,
+    created_at: daysAgo(6),
   },
 ];
 
