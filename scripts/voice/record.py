@@ -6,15 +6,25 @@ import numpy as np
 from piper_tts import PiperVoice, SynthesisConfig
 
 list_file, models, out = (Path(a) for a in sys.argv[1:4])
-MODELS = {"hi": "hi_IN-rasa_female-medium.onnx", "te": "te_IN-padmavathi-medium.onnx"}
+only = sys.argv[4:]  # languages to record; all when left out
+# The voice file, and the speaker when it holds several
+MODELS = {
+    "hi": ("hi_IN-rasa_female-medium.onnx", None),
+    "te": ("te_IN-padmavathi-medium.onnx", None),
+    "kn": ("kn_IN-google-medium.onnx", 0),  # a woman's voice
+}
 PACE = 1.2  # a little slower than usual; the app speeds it up for "Normal"
 
 for lang, items in json.loads(list_file.read_text("utf-8")).items():
-    voice = PiperVoice.load(models / MODELS[lang])
+    if only and lang not in only:
+        continue
+    model, speaker = MODELS[lang]
+    voice = PiperVoice.load(models / model)
+    how = SynthesisConfig(speaker_id=speaker, length_scale=PACE, noise_scale=0.5, noise_w_scale=0.333)
     rate = voice.config.sample_rate
     index, mp3, seconds = {}, bytearray(), 0.0
     for item in items:
-        chunks = voice.synthesize(item["say"], SynthesisConfig(length_scale=PACE, noise_scale=0.5, noise_w_scale=0.333))
+        chunks = voice.synthesize(item["say"], how)
         sound = np.concatenate([c.audio_float_array for c in chunks])
         loud = np.flatnonzero(np.abs(sound) > 0.015)
         if len(loud) < rate * 0.05:

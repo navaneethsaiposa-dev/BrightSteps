@@ -9,8 +9,8 @@ const { outputFiles } = await build({
   format: 'esm',
   write: false,
 });
-const { recordings } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
-const list = { hi: recordings('hi'), te: recordings('te') };
+const { languages, recordings } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`);
+const list = Object.fromEntries(languages.map((l) => [l, recordings(l)]));
 const unread = Object.values(list).flat().filter((r) => /[A-Za-z]/.test(r.say));
 if (unread.length) throw new Error(`The voice cannot read English letters: ${JSON.stringify(unread)}`);
 writeFileSync(process.argv[2], JSON.stringify(list));

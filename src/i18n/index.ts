@@ -1,12 +1,14 @@
 import { INITIAL_LESSONS } from '../data/seedLessons';
 import { Activity, Lesson, Reward } from '../types/database';
 import { HI } from './hi';
+import { KN } from './kn';
 import { LESSONS_HI } from './lessonsHi';
+import { LESSONS_KN } from './lessonsKn';
 import { LESSONS_TE } from './lessonsTe';
 import { ENGLISH_BY_ID, LessonWords, translateLesson } from './lessonWords';
 import { TE } from './te';
 
-export type Language = 'en' | 'hi' | 'te';
+export type Language = 'en' | 'hi' | 'te' | 'kn';
 export type Translated = Exclude<Language, 'en'>;
 
 /** Each language is named in its own script, so anyone can find their way back to it. */
@@ -14,9 +16,10 @@ export const LANGUAGES: Array<{ id: Language; label: string }> = [
   { id: 'en', label: 'English' },
   { id: 'hi', label: 'हिन्दी' },
   { id: 'te', label: 'తెలుగు' },
+  { id: 'kn', label: 'ಕನ್ನಡ' },
 ];
 /** Names the language choice itself, readable whichever language is on. */
-export const LANGUAGE_HEADING = 'Language / भाषा / భాష';
+export const LANGUAGE_HEADING = 'Language / भाषा / భాష / ಭಾಷೆ';
 
 interface Pack {
   /** Words on the child's screens, by their English text. */
@@ -34,10 +37,14 @@ const pack = (screen: Pack['screen'], words: LessonWords, script: RegExp): Pack 
   lessons: new Map(INITIAL_LESSONS.map((l) => [l.id, translateLesson(l, words, screen)])),
 });
 
-/** To add a language: two files like te.ts and lessonsTe.ts, a line here, and its name above. */
+/**
+ * To add a language: two files like te.ts and lessonsTe.ts, a line here, its name above, and its
+ * recordings (scripts/voice/README.md). The type check points to the other places.
+ */
 export const PACKS: Record<Translated, Pack> = {
   hi: pack(HI, LESSONS_HI, /[ऀ-ॿ]/),
   te: pack(TE, LESSONS_TE, /[ఀ-౿]/),
+  kn: pack(KN, LESSONS_KN, /[ಀ-೿]/),
 };
 const TRANSLATED = Object.keys(PACKS) as Translated[];
 

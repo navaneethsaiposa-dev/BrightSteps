@@ -1,7 +1,7 @@
 import { Translated } from '../i18n';
 import { phrasesIn } from '../i18n/phrases';
 
-// Most devices have no Hindi or Telugu voice, so the app brings its own recordings.
+// Most devices have no Hindi, Telugu or Kannada voice, so the app brings its own recordings.
 // Each language is one file of short MP3 phrases and an index of where each phrase starts.
 
 interface Recordings {
@@ -12,6 +12,7 @@ interface Recordings {
 const FILES: Record<Translated, () => Promise<[{ default: unknown }, { default: string }]>> = {
   hi: () => Promise.all([import('../voice/hi.json'), import('../voice/hi.mp3?url')]),
   te: () => Promise.all([import('../voice/te.json'), import('../voice/te.mp3?url')]),
+  kn: () => Promise.all([import('../voice/kn.json'), import('../voice/kn.mp3?url')]),
 };
 const CACHE = 'bs-voice';
 const loaded = new Map<Translated, Promise<Recordings>>();

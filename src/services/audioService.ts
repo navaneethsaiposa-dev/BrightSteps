@@ -5,8 +5,8 @@ import { Language, LANGUAGES, languageOf, Translated } from '../i18n';
 import { wordsOf } from '../i18n/phrases';
 import { loadRecordings, recordingOf } from './recordedVoice';
 
-const VOICE_LANGUAGE: Record<Language, RegExp> = { en: /^en/i, hi: /^hi/i, te: /^te/i };
-const DEFAULT_LOCALE: Record<Language, string> = { en: 'en-IN', hi: 'hi-IN', te: 'te-IN' };
+const VOICE_LANGUAGE: Record<Language, RegExp> = { en: /^en/i, hi: /^hi/i, te: /^te/i, kn: /^kn/i };
+const DEFAULT_LOCALE: Record<Language, string> = { en: 'en-IN', hi: 'hi-IN', te: 'te-IN', kn: 'kn-IN' };
 
 /** Playing this inside a tap lets iPhones play the recording that is ready a moment later. */
 const SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';

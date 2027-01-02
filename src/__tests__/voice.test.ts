@@ -3,11 +3,13 @@ import { spokenTexts } from '../../scripts/voice/texts';
 import { translate } from '../i18n';
 import { phrasesIn } from '../i18n/phrases';
 import hi from '../voice/hi.json';
+import kn from '../voice/kn.json';
 import te from '../voice/te.json';
 
 describe.each([
   ['hi', hi],
   ['te', te],
+  ['kn', kn],
 ] as const)('recorded voice: %s', (lang, index) => {
   const has = (p: string) => Object.hasOwn(index, p);
   const none = new Set<string>();

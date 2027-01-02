@@ -205,7 +205,7 @@ export interface Reward {
 
 export interface AccessibilitySettings {
   /** Language of the child's screens and voice. */
-  language: 'en' | 'hi' | 'te';
+  language: 'en' | 'hi' | 'te' | 'kn';
   fontSize: 'normal' | 'large' | 'xlarge';
   theme: 'calm' | 'warm' | 'night' | 'high-contrast';
   /** Name of the chosen device voice; empty picks the best one. */
