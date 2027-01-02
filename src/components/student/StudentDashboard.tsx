@@ -82,8 +82,8 @@ export const StudentDashboard: React.FC = () => {
           <button
             type="button"
             onClick={() => open(next.category, next.id)}
-            style={{ backgroundColor: MODULE_METADATA[next.category].accentColor, color: '#fff' }}
-            className="rounded-[2rem] p-6 sm:p-8 text-left flex flex-wrap sm:flex-nowrap items-center gap-6 cursor-pointer transition-transform hover:-translate-y-1"
+            style={{ '--c': MODULE_METADATA[next.category].accentColor } as React.CSSProperties}
+            className="beam p-6 sm:p-8 text-left flex flex-wrap sm:flex-nowrap items-center gap-6 cursor-pointer transition-transform hover:-translate-y-1"
           >
             <VisualIllustration
               visualKey={next.lesson_content.visualKey}
@@ -152,17 +152,14 @@ export const StudentDashboard: React.FC = () => {
                 onClick={() => open(g.category)}
                 className="panel p-5 text-left flex items-center gap-4 cursor-pointer transition-transform hover:-translate-y-1"
               >
-                <Picture name={g.done >= g.target ? 'ui_trophy' : MODULE_METADATA[g.category].picture} className="w-16 h-16 shrink-0" />
+                <Picture drawn name={g.done >= g.target ? 'ui_trophy' : MODULE_METADATA[g.category].picture} className="w-16 h-16 shrink-0" />
                 <span className="flex-1 min-w-0 space-y-2">
                   <span className="block font-extrabold text-xl leading-tight">{t(MODULE_METADATA[g.category].title)}</span>
                   <span className="block text-slate-700">
                     {g.done >= g.target ? t('You reached your goal!') : t('{count} of {total} done', { count: g.done, total: g.target })}
                   </span>
-                  <span className="block h-3 rounded-full bg-slate-100 overflow-hidden">
-                    <span
-                      className="block h-full rounded-full"
-                      style={{ width: `${(g.done / g.target) * 100}%`, backgroundColor: MODULE_METADATA[g.category].accentColor }}
-                    />
+                  <span className="meter" style={{ '--c': MODULE_METADATA[g.category].accentColor } as React.CSSProperties}>
+                    <span style={{ width: `${(g.done / g.target) * 100}%` }} />
                   </span>
                 </span>
               </button>
@@ -188,7 +185,12 @@ export const StudentDashboard: React.FC = () => {
                 className="panel p-5 text-left flex flex-col gap-4 cursor-pointer transition-transform hover:-translate-y-1 disabled:opacity-55 disabled:cursor-not-allowed disabled:transform-none"
               >
                 <span className="flex items-start justify-between">
-                  <Picture name={meta.picture} className="w-16 h-16 sm:w-20 sm:h-20" />
+                  <span
+                    className="planet w-20 h-20 sm:w-24 sm:h-24 flex items-center justify-center"
+                    style={{ '--c': meta.accentColor } as React.CSSProperties}
+                  >
+                    <Picture drawn name={meta.picture} className="w-[58%] h-[58%]" />
+                  </span>
                   {!allowed && <Lock className="w-6 h-6 text-slate-500" aria-label={t('Paused by your teacher')} />}
                 </span>
                 <span className="block">
@@ -197,14 +199,8 @@ export const StudentDashboard: React.FC = () => {
                     {allowed ? t('{count} of {total} done', { count, total: all.length }) : t('Your teacher paused this')}
                   </span>
                 </span>
-                <span className="block h-3 rounded-full bg-slate-100 overflow-hidden mt-auto">
-                  <span
-                    className="block h-full rounded-full"
-                    style={{
-                      width: `${all.length ? (count / all.length) * 100 : 0}%`,
-                      backgroundColor: meta.accentColor,
-                    }}
-                  />
+                <span className="meter mt-auto" style={{ '--c': meta.accentColor } as React.CSSProperties}>
+                  <span style={{ width: `${all.length ? (count / all.length) * 100 : 0}%` }} />
                 </span>
               </button>
             );

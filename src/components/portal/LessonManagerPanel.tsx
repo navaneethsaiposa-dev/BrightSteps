@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { PHOTO_NAMES } from '../../data/photoNames';
 import { PICTURES } from '../../data/pictures';
 import { MODULE_METADATA } from '../../data/seedLessons';
 import { DailyStep, DifficultyLevel, Lesson, LessonContent, ModuleCategory } from '../../types/database';
@@ -8,7 +9,7 @@ import { Picture, VisualIllustration } from '../common/VisualIllustration';
 
 const SUBJECTS = Object.keys(MODULE_METADATA) as ModuleCategory[];
 const SHAPE_KEYS = ['circle', 'square', 'rectangle', 'triangle', 'star', 'oval'];
-const PICTURE_KEYS = Object.keys(PICTURES).filter((k) => !k.startsWith('ui_'));
+const PICTURE_KEYS = [...new Set([...PHOTO_NAMES, ...Object.keys(PICTURES)])].filter((k) => !/^(ui|real)_/.test(k));
 const VISUAL_TYPE: Record<ModuleCategory, LessonContent['visualType']> = {
   alphabets: 'alphabet',
   numbers: 'number',
@@ -52,7 +53,7 @@ const PicturePicker: React.FC<{ value: string; keys: string[]; onChange: (k: str
               value === k ? 'bg-sky-100 ring-3 ring-sky-600' : 'hover:bg-slate-100'
             }`}
           >
-            {SHAPE_KEYS.includes(k) ? <VisualIllustration visualKey={k} size="sm" /> : <Picture name={k} className="w-9 h-9" />}
+            {SHAPE_KEYS.includes(k) ? <VisualIllustration visualKey={k} size="sm" /> : <Picture name={k} className="w-12 h-12" />}
           </button>
         ))}
         {shown.length === 0 && <p className="col-span-full text-sm text-slate-600">No picture with that name.</p>}

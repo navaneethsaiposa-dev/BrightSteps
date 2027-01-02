@@ -28,7 +28,7 @@ export const WelcomeScreen: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-14 grid lg:grid-cols-[1fr_1.15fr] gap-10 lg:gap-14 items-center">
+    <div className="home max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-14 grid lg:grid-cols-[1fr_1.15fr] gap-10 lg:gap-14 items-center">
       <section className="space-y-6">
         <div role="group" aria-label={LANGUAGE_HEADING} className="flex flex-wrap gap-2">
           {LANGUAGES.map((l) => (
@@ -80,31 +80,39 @@ export const WelcomeScreen: React.FC = () => {
         )}
       </section>
 
-      {/* The six subjects as a staircase, with Sunny waiting at the top */}
-      <section aria-label={t('What you can learn')} className="relative">
-        <div className="hidden sm:flex items-end gap-2 h-[26rem] xl:h-[31rem]">
+      {/* Sunny is the sun, and the six subjects are the planets around it */}
+      <section aria-label={t('What you can learn')}>
+        <div className="hidden sm:block relative w-full max-w-[38rem] aspect-square mx-auto">
+          <div className="absolute inset-[15%] rounded-full border-2 border-dashed" style={{ borderColor: 'var(--bs-line)' }} />
+          <div className="absolute inset-[30%] rounded-full border-2" style={{ borderColor: 'var(--bs-line)' }} />
+          <div
+            className="absolute inset-[33%] rounded-full"
+            style={{ background: 'radial-gradient(closest-side, rgb(255 194 51 / .55), transparent)' }}
+          />
+          <Sunny className="bob absolute inset-[37%] w-[26%] h-[26%]" happy />
           {SUBJECTS.map((cat, i) => {
             const meta = MODULE_METADATA[cat];
+            const turn = ((i * 60 - 90) * Math.PI) / 180;
             return (
               <button
                 key={cat}
                 type="button"
                 onClick={() => openSubject(cat)}
-                style={{ height: `${34 + i * 9}%`, backgroundColor: meta.accentColor, color: '#fff' }}
-                className="relative flex-1 min-w-0 rounded-t-3xl px-1 pt-4 flex flex-col items-center gap-2 cursor-pointer transition-transform hover:-translate-y-2 origin-bottom"
+                style={
+                  {
+                    '--c': meta.accentColor,
+                    left: `${50 + 36 * Math.cos(turn)}%`,
+                    top: `${50 + 36 * Math.sin(turn)}%`,
+                  } as React.CSSProperties
+                }
+                className="planet absolute w-[27%] h-[27%] -translate-x-1/2 -translate-y-1/2 px-3 flex flex-col items-center justify-center gap-1 cursor-pointer transition-transform hover:scale-105"
               >
-                {i === SUBJECTS.length - 1 && (
-                  <Sunny className="bob absolute -top-20 w-20 h-20" happy />
-                )}
-                <Picture name={meta.picture} className="w-12 h-12" />
-                <span className="font-extrabold text-sm xl:text-base leading-tight text-center">
-                  {t(meta.title)}
-                </span>
+                <Picture drawn name={meta.picture} className="w-[38%] h-[38%]" />
+                <span className="font-extrabold text-base xl:text-lg leading-tight text-center">{t(meta.title)}</span>
               </button>
             );
           })}
         </div>
-        <div className="hidden sm:block h-3 rounded-full bg-slate-200" />
 
         <div className="sm:hidden grid grid-cols-2 gap-3">
           {SUBJECTS.map((cat) => (
@@ -112,11 +120,11 @@ export const WelcomeScreen: React.FC = () => {
               key={cat}
               type="button"
               onClick={() => openSubject(cat)}
-              style={{ backgroundColor: MODULE_METADATA[cat].accentColor, color: '#fff' }}
-              className="rounded-3xl p-4 flex items-center gap-3 text-left cursor-pointer"
+              style={{ '--c': MODULE_METADATA[cat].accentColor } as React.CSSProperties}
+              className="beam !rounded-3xl p-4 min-h-20 flex items-center gap-3 text-left cursor-pointer"
             >
-              <Picture name={MODULE_METADATA[cat].picture} className="w-10 h-10" />
-              <span className="font-extrabold leading-tight">{t(MODULE_METADATA[cat].title)}</span>
+              <Picture drawn name={MODULE_METADATA[cat].picture} className="w-10 h-10" />
+              <span className="font-extrabold leading-tight min-w-0">{t(MODULE_METADATA[cat].title)}</span>
             </button>
           ))}
         </div>

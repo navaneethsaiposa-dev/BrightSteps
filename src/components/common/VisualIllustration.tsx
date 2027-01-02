@@ -1,11 +1,12 @@
 import React from 'react';
+import { PHOTOS } from '../../data/photos';
 import { PICTURES } from '../../data/pictures';
 import { pictureLabel } from '../../i18n';
 import { useLanguage } from '../../i18n/useLanguage';
 
 interface VisualIllustrationProps {
   visualKey: string;
-  size?: 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'sm' | 'md' | 'tile' | 'lg' | 'xl' | 'stage';
   colourHex?: string;
   label?: string;
 }
@@ -13,9 +14,16 @@ interface VisualIllustrationProps {
 const SIZE_CLASSES = {
   sm: 'w-12 h-12',
   md: 'w-20 h-20',
+  tile: 'w-[5.5rem] h-[5.5rem] sm:w-[6.5rem] sm:h-[6.5rem]',
   lg: 'w-28 h-28',
-  xl: 'w-36 h-36 sm:w-44 sm:h-44',
+  xl: 'w-44 h-44 sm:w-56 sm:h-56',
+  stage: 'w-56 h-56 sm:w-64 sm:h-64',
 };
+
+/** A real photo. Decorative unless labelled, because the name is always written next to it. */
+const Photo: React.FC<{ name: string; className: string; label?: string }> = ({ name, className, label = '' }) => (
+  <img src={`/photos/${name}.webp`} alt={label} draggable={false} className={`${className} shrink-0 object-cover select-none`} />
+);
 
 export const VisualIllustration: React.FC<VisualIllustrationProps> = ({
   visualKey,
@@ -79,7 +87,7 @@ export const VisualIllustration: React.FC<VisualIllustrationProps> = ({
     const fill = colourHex || hexMap[visualKey] || '#4A90E2';
     return (
       <div
-        className={`${sizeClass} rounded-3xl border-4 border-slate-300 shrink-0`}
+        className={`${sizeClass} rounded-3xl border-4 border-slate-500 shrink-0`}
         style={{ backgroundColor: fill }}
         role="img"
         aria-label={label || pictureLabel('colour', visualKey, lang)}
@@ -87,6 +95,8 @@ export const VisualIllustration: React.FC<VisualIllustrationProps> = ({
       </div>
     );
   }
+
+  if (PHOTOS.has(visualKey)) return <Photo name={visualKey} className={`${sizeClass} rounded-3xl`} label={label} />;
 
   const body = PICTURES[visualKey] || PICTURES.ui_star;
   return (
@@ -99,12 +109,26 @@ export const VisualIllustration: React.FC<VisualIllustrationProps> = ({
   );
 };
 
-/** A picture on its own, without the tile behind it. */
-export const Picture: React.FC<{ name: string; className?: string; label?: string }> = ({
+/** Corners that point out what to look at. */
+export const FocusFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <div className="focus-frame">
+    {children}
+    <i />
+    <i />
+    <i />
+    <i />
+  </div>
+);
+
+/** A small picture. `drawn` keeps it an icon even where a photo exists, as on the subject planets. */
+export const Picture: React.FC<{ name: string; className?: string; label?: string; drawn?: boolean }> = ({
   name,
   className = 'w-8 h-8',
   label,
-}) => (
+  drawn = false,
+}) => PHOTOS.has(name) && !drawn ? (
+  <Photo name={name} className={`${className} rounded-[22%]`} label={label} />
+) : (
   <svg
     viewBox="0 0 32 32"
     className={`${className} shrink-0`}

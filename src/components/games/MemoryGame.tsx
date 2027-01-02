@@ -4,7 +4,7 @@ import { useApp } from '../../context/AppContext';
 import { useLanguage } from '../../i18n/useLanguage';
 import { audioService } from '../../services/audioService';
 import { shuffled } from '../../services/progress';
-import { VisualIllustration } from '../common/VisualIllustration';
+import { Picture } from '../common/VisualIllustration';
 import { Sunny } from '../common/Sunny';
 import { Celebration } from './Celebration';
 import { useFinish } from './useFinish';
@@ -85,14 +85,15 @@ export const MemoryGame: React.FC<{ onDone: () => void }> = ({ onDone }) => {
             type="button"
             onClick={() => flip(i)}
             aria-label={up ? tl(card).title : t('Card {n}', { n: i + 1 })}
-            className={`btn-step aspect-square p-3 flex flex-col items-center justify-center gap-1 ${up ? 'btn-plain' : ''} ${
+            style={{ '--c': '#3450dd' } as React.CSSProperties}
+            className={`aspect-square p-2 flex flex-col items-center justify-center gap-1 ${up ? 'btn-step btn-plain' : 'beam cursor-pointer'} ${
               found.includes(card.id) ? '!bg-emerald-100' : ''
             }`}
           >
             {up ? (
               <>
-                <VisualIllustration visualKey={card.lesson_content.visualKey} size="md" />
-                <span className="text-lg leading-tight">{tl(card).title}</span>
+                <Picture name={card.lesson_content.visualKey} className="w-[72%] aspect-square" />
+                <span className="text-base sm:text-lg leading-tight">{tl(card).title}</span>
               </>
             ) : (
               <Sunny className="w-16 h-16" />

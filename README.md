@@ -41,6 +41,7 @@ The email sender and the first admin are explained in [supabase/SETUP.md](supaba
 
 ## Credits
 
-Pictures: Microsoft Fluent Emoji (MIT). Fonts: Baloo 2, Baloo Tammudu 2, Baloo Tamma 2 and Atkinson Hyperlegible (OFL).
+Photos: Wikimedia Commons; each photographer and licence is listed in `public/photos/credits.html`.
+Drawn pictures: Microsoft Fluent Emoji (MIT). Fonts: Baloo 2, Baloo Tammudu 2, Baloo Tamma 2 and Atkinson Hyperlegible (OFL).
 Hindi and Telugu voices: Piper, trained on AI4Bharat Rasa and IndicVoices-R (CC BY 4.0).
 Kannada voice: Piper, trained on OpenSLR 79 by Google (CC BY-SA 4.0).

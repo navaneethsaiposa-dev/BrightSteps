@@ -27,7 +27,7 @@ const TABS: Array<{ screen: AppScreen; label: string; icon: React.ReactNode; als
 ];
 
 const iconButton =
-  'touch-target rounded-2xl flex items-center justify-center gap-2 px-3 font-bold whitespace-nowrap text-slate-700 hover:bg-slate-100 cursor-pointer';
+  'touch-target rounded-2xl flex items-center justify-center gap-2 px-2 @min-[22rem]:px-3 font-bold whitespace-nowrap text-slate-700 hover:bg-slate-100 cursor-pointer';
 
 export const AppHeader: React.FC = () => {
   const { t } = useLanguage();
@@ -49,8 +49,8 @@ export const AppHeader: React.FC = () => {
             type="button"
             aria-current={active ? 'page' : undefined}
             onClick={() => setScreen(tab.screen)}
-            className={`touch-target flex-1 md:flex-none px-4 rounded-2xl flex flex-col md:flex-row items-center justify-center md:gap-2 font-bold text-sm md:text-base cursor-pointer [&_svg]:w-6 [&_svg]:h-6 ${
-              active ? 'bg-sky-100 text-sky-800' : 'text-slate-600 hover:bg-slate-100'
+            className={`touch-target flex-auto roomy:flex-none px-1.5 roomy:px-4 rounded-2xl flex flex-col roomy:flex-row items-center justify-center roomy:gap-2 font-bold text-[min(0.875rem,4vw)] roomy:text-base cursor-pointer [&_svg]:w-6 [&_svg]:h-6 ${
+              active ? 'bg-sky-600 text-white' : 'text-slate-700 hover:bg-slate-100'
             }`}
           >
             {tab.icon}
@@ -65,22 +65,25 @@ export const AppHeader: React.FC = () => {
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-40 px-2 sm:px-4 pt-2 sm:pt-3">
+        {/* Sized by the room in the bar, not the screen, so larger text never makes things overlap */}
+        <div className="@container panel glass-bar max-w-7xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setScreen('welcome')}
             aria-label={t('BrightSteps, start page')}
-            className="touch-target flex items-center gap-2 cursor-pointer"
+            className="touch-target shrink-0 flex items-center gap-2 cursor-pointer"
           >
             <Sunny className="w-10 h-10" />
-            <span className="font-extrabold text-xl text-slate-900 hidden min-[420px]:inline">
+            <span className={`font-extrabold text-xl text-slate-900 hidden ${
+                inLearning && activeStudent ? '@min-[22rem]:inline roomy:@max-[70rem]:hidden' : '@min-[22rem]:inline'
+              }`}>
               BrightSteps
             </span>
           </button>
 
           {inLearning && activeStudent && (
-            <nav aria-label={t('Learning')} className="hidden md:flex gap-1">
+            <nav aria-label={t('Learning')} className="hidden roomy:flex gap-1">
               {tabs}
             </nav>
           )}
@@ -136,13 +139,13 @@ export const AppHeader: React.FC = () => {
             {isAdult && screen !== 'portal_dashboard' && (
               <button type="button" onClick={() => setScreen('portal_dashboard')} className={iconButton} aria-label={t('My portal')}>
                 <LayoutDashboard className="w-5 h-5" />
-                <span className="hidden xl:inline">{t('My portal')}</span>
+                <span className="hidden @min-[76rem]:inline">{t('My portal')}</span>
               </button>
             )}
             {currentUser ? (
               <button type="button" onClick={signOut} className={iconButton} aria-label={t('Sign out')}>
                 <LogOut className="w-5 h-5" />
-                <span className="hidden xl:inline">{t('Sign out')}</span>
+                <span className="hidden @min-[76rem]:inline">{t('Sign out')}</span>
               </button>
             ) : (
               screen !== 'portal_auth' && (
@@ -157,7 +160,7 @@ export const AppHeader: React.FC = () => {
       </header>
 
       {/* What Sunny is saying, for anyone who cannot hear it */}
-      <div aria-live="polite" className="fixed inset-x-0 bottom-20 md:bottom-5 z-40 flex justify-center px-4 pointer-events-none">
+      <div aria-live="polite" className="fixed inset-x-0 bottom-24 roomy:bottom-5 z-40 flex justify-center px-4 pointer-events-none">
         {caption && (
           <p className="max-w-xl px-5 py-3 rounded-2xl bg-slate-900 text-white font-bold text-center shadow-lg">
             {caption}
@@ -168,7 +171,7 @@ export const AppHeader: React.FC = () => {
       {inLearning && activeStudent && (
         <nav
           aria-label={t('Learning')}
-          className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 px-2 py-1.5 flex gap-1"
+          className="panel glass-bar roomy:hidden max-w-3xl mx-auto fixed bottom-2 inset-x-2 z-40 p-1.5 flex gap-1"
         >
           {tabs}
         </nav>

@@ -284,7 +284,7 @@ const MatchGame: React.FC<GameProps & { lesson: Lesson; pool: Lesson[] }> = ({
                   ))}
                 </span>
               ) : (
-                <VisualIllustration visualKey={l.lesson_content.visualKey} colourHex={l.lesson_content.colourHex} size="md" />
+                <VisualIllustration visualKey={l.lesson_content.visualKey} colourHex={l.lesson_content.colourHex} size="tile" />
               )}
             </button>
           ))}

@@ -185,6 +185,7 @@ export const TE: Record<string, string> = {
   'BrightSteps, start page': 'BrightSteps, మొదటి పేజీ',
   'Your work is saved here and sent when the internet is back':
     'మీ పని ఇక్కడ సేవ్ అయింది, ఇంటర్నెట్ వచ్చాక పంపబడుతుంది',
+  'Photo credits': 'ఫోటోల క్రెడిట్‌లు',
   Offline: 'ఆఫ్‌లైన్',
   'Say it again': 'మళ్ళీ చెప్పు',
   'Turn voice off': 'గొంతు ఆపండి',

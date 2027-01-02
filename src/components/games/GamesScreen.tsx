@@ -64,10 +64,10 @@ export const GamesScreen: React.FC = () => {
               speak(`${t(g.title)}. ${t(g.text)}.`);
               setPlaying(g.id);
             }}
-            style={{ backgroundColor: g.colour, color: '#fff' }}
-            className="rounded-[2rem] p-7 flex sm:flex-col items-center sm:text-center text-left gap-5 cursor-pointer transition-transform hover:-translate-y-1"
+            style={{ '--c': g.colour } as React.CSSProperties}
+            className="beam p-7 flex sm:flex-col items-center sm:text-center text-left gap-5 cursor-pointer transition-transform hover:-translate-y-1"
           >
-            <span className="rounded-3xl p-4 shrink-0" style={{ backgroundColor: 'rgb(255 255 255 / .92)' }}>
+            <span className="planet p-6 sm:p-8 shrink-0">
               <Picture name={g.picture} className="w-20 h-20 sm:w-28 sm:h-28" />
             </span>
             <span>

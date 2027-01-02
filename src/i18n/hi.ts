@@ -185,6 +185,7 @@ export const HI: Record<string, string> = {
   'BrightSteps, start page': 'BrightSteps, पहला पेज',
   'Your work is saved here and sent when the internet is back':
     'आपका काम यहाँ सेव है और इंटरनेट आने पर भेज दिया जाएगा',
+  'Photo credits': 'फ़ोटो का श्रेय',
   Offline: 'ऑफ़लाइन',
   'Say it again': 'फिर से बोलो',
   'Turn voice off': 'आवाज़ बंद करें',

@@ -17,7 +17,11 @@ writeFileSync(
 html.theme-night, html.theme-high-contrast {
   color-scheme: dark;
 ${vars}}
-html.theme-night { --bs-bg: #0c1227; --color-slate-50: #1a2344; --color-slate-100: #212b50; --color-slate-200: #2d3962; }
+html.theme-night {
+  --bs-bg: #050a1c; --color-white: #101c3e; --color-slate-50: #172650; --color-slate-100: #1d2f60; --color-slate-200: #2b4079; --color-slate-500: #93a4c8;
+  --color-sky-50: #0d2547; --color-sky-100: #12355c; --color-sky-200: #17497c; --color-sky-300: #1f639f; --color-sky-400: #1d86cc;
+  --color-sky-500: #2fb0f5; --color-sky-600: #66cbff; --color-sky-700: #8ad8ff; --color-sky-800: #b9e7ff; --color-sky-900: #dcf3ff; --color-sky-950: #eefaff;
+}
 html.theme-high-contrast {
   --bs-bg: #000; --color-white: #000; --color-slate-50: #0a0a0a; --color-slate-100: #1c1c1c;
   --color-slate-200: #facc15; --color-slate-300: #facc15; --color-slate-500: #fff;

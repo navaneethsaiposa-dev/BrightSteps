@@ -63,6 +63,13 @@ export function AccessibilityProvider({ children }: { children: React.ReactNode 
     } else {
       root.classList.remove('reduced-motion');
     }
+
+    // Measured in text widths, so large letters on a laptop get the bottom tab bar too
+    const fit = () =>
+      root.classList.toggle('roomy', window.innerWidth / parseFloat(getComputedStyle(root).fontSize) >= 61);
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
   }, [settings]);
 
   useEffect(() => {

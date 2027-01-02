@@ -8,7 +8,8 @@ import { audioService } from '../../services/audioService';
 import { completedLessonIds, isSubjectOpen } from '../../services/progress';
 import { Lesson } from '../../types/database';
 import { Sunny } from '../common/Sunny';
-import { Picture, VisualIllustration } from '../common/VisualIllustration';
+import { FocusFrame, Picture, VisualIllustration } from '../common/VisualIllustration';
+import { PHOTOS, REAL_EXAMPLE } from '../../data/photos';
 import { LessonGame, pickPairs } from '../games/LessonGame';
 
 type Mode = 'learn' | 'quiz' | 'match';
@@ -33,7 +34,7 @@ const StepPath: React.FC<{
   }, [index, lessons]);
 
   return (
-    <div ref={box} className="relative overflow-x-auto pt-11 pb-5 -mx-4 px-4">
+    <div ref={box} className="relative overflow-x-auto [scrollbar-width:thin] pt-11 pb-5 -mx-4 px-4">
       <ol className="flex w-max mx-auto">
         {lessons.map((l, i) => {
           const isDone = done.has(l.id);
@@ -71,7 +72,7 @@ const StepPath: React.FC<{
                   l.lesson_content.primaryLabel
                 ) : l.lesson_content.colourHex ? (
                   <span
-                    className="w-8 h-8 rounded-full border-2 border-white"
+                    className="w-8 h-8 rounded-full border-2 border-slate-500"
                     style={{ backgroundColor: l.lesson_content.colourHex }}
                   />
                 ) : ['circle', 'square', 'rectangle', 'triangle', 'star', 'oval'].includes(l.lesson_content.visualKey) ? (
@@ -217,7 +218,7 @@ export const ModuleWorkspace: React.FC = () => {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-4 sm:py-6 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {back}
-        <h1 className="text-2xl sm:text-3xl font-extrabold">{t(meta.title)}</h1>
+        <h1 className="text-xl sm:text-3xl font-extrabold">{t(meta.title)}</h1>
       </div>
 
       {groups.length > 2 && (
@@ -256,32 +257,52 @@ export const ModuleWorkspace: React.FC = () => {
       ) : (
         <article className="panel overflow-hidden">
           <div
-            className="px-5 py-8 sm:py-10 flex flex-wrap items-center justify-center gap-5 sm:gap-8"
-            style={{ backgroundColor: meta.accentColor, color: '#fff' }}
+            className="beam !rounded-b-none px-4 py-5 sm:py-10 flex flex-wrap items-center justify-center gap-3 sm:gap-10"
+            style={{ '--c': meta.accentColor } as React.CSSProperties}
           >
             {selectedCategory === 'alphabets' && content.primaryLabel.length <= 2 && (
-              <span className="font-extrabold text-[8rem] sm:text-[11rem] leading-none pt-6">
+              <span className="font-extrabold text-[5rem] sm:text-[11rem] leading-none sm:pt-6">
                 {content.primaryLabel}
                 <span className="text-[.75em]">{content.primaryLabel.toLowerCase()}</span>
               </span>
             )}
             {selectedCategory === 'numbers' && content.numericValue ? (
               <>
-                <span className="font-extrabold text-[8rem] sm:text-[11rem] leading-none pt-6">
+                <span className="font-extrabold text-[5rem] sm:text-[11rem] leading-none sm:pt-6">
                   {content.primaryLabel}
                 </span>
-                <span className="rounded-3xl bg-white p-4 flex flex-wrap justify-center gap-2 max-w-md">
+                <span className="rounded-3xl p-4 flex flex-wrap justify-center gap-2 max-w-md" style={{ backgroundColor: 'rgb(255 255 255 / .16)' }}>
                   {Array.from({ length: content.numericValue }, (_, i) => (
-                    <Picture key={i} name={content.visualKey} className="w-10 h-10 sm:w-12 sm:h-12" />
+                    <Picture
+                      key={i}
+                      name={content.visualKey}
+                      className={
+                        content.numericValue! <= 4
+                          ? 'w-24 h-24 sm:w-36 sm:h-36'
+                          : content.numericValue! <= 10
+                            ? 'w-14 h-14 sm:w-[4.5rem] sm:h-[4.5rem]'
+                            : 'w-10 h-10 sm:w-14 sm:h-14'
+                      }
+                    />
                   ))}
                 </span>
               </>
             ) : (
-              <VisualIllustration
-                visualKey={inSteps ? steps[step].visualKey : content.visualKey}
-                colourHex={inSteps ? undefined : content.colourHex}
-                size="xl"
-              />
+              <>
+                <FocusFrame>
+                  <VisualIllustration
+                    visualKey={inSteps ? steps[step].visualKey : content.visualKey}
+                    colourHex={inSteps ? undefined : content.colourHex}
+                    size="stage"
+                  />
+                </FocusFrame>
+                {/* A shape or colour next to a real thing that has it */}
+                {PHOTOS.has(REAL_EXAMPLE[content.visualKey]) && ['shapes', 'colours'].includes(selectedCategory) && (
+                  <FocusFrame>
+                    <VisualIllustration visualKey={REAL_EXAMPLE[content.visualKey]} size="stage" />
+                  </FocusFrame>
+                )}
+              </>
             )}
           </div>
 

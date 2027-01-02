@@ -85,7 +85,8 @@ export function ensureSeeded(): void {
 export const DEFAULT_ACCESSIBILITY: AccessibilitySettings = {
   language: 'en',
   fontSize: 'normal',
-  theme: 'calm',
+  theme: 'night',
+  look: 2,
   reducedMotion: false,
   audioEnabled: true,
   soundEffectsEnabled: true,
@@ -168,7 +169,10 @@ export const dataService = {
 
   getAccessibilitySettings(): AccessibilitySettings {
     // Settings saved by an older version may miss newer choices
-    return { ...DEFAULT_ACCESSIBILITY, ...readStorage<Partial<AccessibilitySettings>>(STORAGE_KEYS.ACCESSIBILITY, {}) };
+    const saved = readStorage<Partial<AccessibilitySettings>>(STORAGE_KEYS.ACCESSIBILITY, {});
+    // Day used to be the look everyone started with, so move it to the space look once
+    if (!saved.look && saved.theme === 'calm') delete saved.theme;
+    return { ...DEFAULT_ACCESSIBILITY, ...saved, look: 2 };
   },
 
   saveAccessibilitySettings(settings: AccessibilitySettings): void {

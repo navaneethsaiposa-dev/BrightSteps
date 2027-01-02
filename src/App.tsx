@@ -46,8 +46,11 @@ const AppContent: React.FC = () => {
           )}
         </div>
 
-        <footer className="pt-10 pb-24 md:pb-6 px-4 text-center text-sm text-slate-600">
-          BrightSteps, project 25SCP06
+        <footer className="pt-10 pb-28 roomy:pb-6 px-4 text-center text-sm text-slate-600">
+          BrightSteps, project 25SCP06 ·{' '}
+          <a href="/photos/credits.html" target="_blank" rel="noopener" className="underline">
+            {t('Photo credits')}
+          </a>
         </footer>
 
         <PwaUpdatePrompt />

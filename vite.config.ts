@@ -16,8 +16,8 @@ export default defineConfig({
         short_name: 'BrightSteps',
         description:
           'Interactive computer-based learning tool for students with intellectual disabilities: literacy, numeracy, shapes, colours, everyday objects, and daily-life skills.',
-        theme_color: '#3450DD',
-        background_color: '#F5F7FE',
+        theme_color: '#050A1C',
+        background_color: '#050A1C',
         display: 'standalone',
         orientation: 'any',
         start_url: '/',
@@ -38,7 +38,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,woff2}'],
+        // Without this, the credits page would open the app instead
+        navigateFallbackDenylist: [/^\/photos\//],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,woff2,webp}'],
       },
     }),
   ],

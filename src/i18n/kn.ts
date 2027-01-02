@@ -185,6 +185,7 @@ export const KN: Record<string, string> = {
   'BrightSteps, start page': 'BrightSteps, ಮೊದಲ ಪುಟ',
   'Your work is saved here and sent when the internet is back':
     'ನಿಮ್ಮ ಕೆಲಸ ಇಲ್ಲಿ ಉಳಿದಿದೆ, ಇಂಟರ್ನೆಟ್ ಬಂದಾಗ ಕಳುಹಿಸಲಾಗುತ್ತದೆ',
+  'Photo credits': 'ಫೋಟೋ ಕೃಪೆ',
   Offline: 'ಆಫ್‌ಲೈನ್',
   'Say it again': 'ಮತ್ತೆ ಹೇಳಿ',
   'Turn voice off': 'ಧ್ವನಿ ನಿಲ್ಲಿಸಿ',

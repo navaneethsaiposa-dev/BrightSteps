@@ -208,6 +208,8 @@ export interface AccessibilitySettings {
   language: 'en' | 'hi' | 'te' | 'kn';
   fontSize: 'normal' | 'large' | 'xlarge';
   theme: 'calm' | 'warm' | 'night' | 'high-contrast';
+  /** 2 once this device has been moved to the space look, so a later choice of Day is kept. */
+  look?: 2;
   /** Name of the chosen device voice; empty picks the best one. */
   voiceName?: string;
   reducedMotion: boolean;

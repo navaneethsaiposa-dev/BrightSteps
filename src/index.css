@@ -1,9 +1,12 @@
 @import "tailwindcss";
 @import "./theme-dark.css";
 
+/* Room for the tabs in the top bar, counting the chosen text size. Set in AccessibilityContext. */
+@custom-variant roomy (&:where(html.roomy *));
+
 @theme {
   --font-sans: 'Atkinson Hyperlegible', 'Baloo 2 Variable', 'Baloo Tammudu 2 Variable', 'Baloo Tamma 2 Variable', 'Segoe UI', system-ui, sans-serif;
-  --font-display: 'Baloo 2 Variable', 'Baloo Tammudu 2 Variable', 'Baloo Tamma 2 Variable', 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-display: 'Atkinson Hyperlegible', 'Baloo 2 Variable', 'Baloo Tammudu 2 Variable', 'Baloo Tamma 2 Variable', system-ui, sans-serif;
 
   /* BrightSteps cobalt replaces Tailwind's sky everywhere */
   --color-sky-50: #eff3ff;
@@ -21,11 +24,76 @@
 }
 
 :root {
-  --bs-bg: #f5f7fe;
+  --bs-bg: #e9f1fc;
+  --bs-sky: linear-gradient(#d5e6fb, #f4f8fe 70%);
+  --bs-stars: none;
+  --bs-planet: #c4dcf7;
+  --bs-planet-edge: #fff;
+  --bs-glass: rgb(255 255 255 / 0.86);
+  --bs-line: rgb(52 80 221 / 0.2);
+  --bs-glow: rgb(52 80 221 / 0.3);
 }
 
 html.theme-warm {
-  --bs-bg: #fff7e6;
+  --bs-bg: #fff3dc;
+  --bs-sky: linear-gradient(#ffe9c2, #fffaf0 70%);
+  --bs-planet: #ffdfa8;
+  --bs-line: rgb(150 90 10 / 0.22);
+  --bs-glow: rgb(201 138 0 / 0.3);
+}
+
+html.theme-night {
+  --bs-sky: linear-gradient(#050a1c, #0a1a3c 65%, #10305c);
+  --bs-stars:
+    radial-gradient(1.5px 1.5px at 12% 18%, #fff, transparent), radial-gradient(1px 1px at 27% 62%, #cfe6ff, transparent),
+    radial-gradient(1.5px 1.5px at 41% 30%, #cfe6ff, transparent), radial-gradient(2px 2px at 58% 12%, #ffe3a1, transparent),
+    radial-gradient(1px 1px at 69% 48%, #fff, transparent), radial-gradient(1.5px 1.5px at 83% 24%, #cfe6ff, transparent),
+    radial-gradient(1px 1px at 93% 66%, #fff, transparent), radial-gradient(1px 1px at 7% 80%, #fff, transparent);
+  --bs-planet: #0b2146;
+  --bs-planet-edge: #58c4ff;
+  --bs-glass: rgb(17 31 66 / 0.9);
+  --bs-line: rgb(120 190 255 / 0.28);
+  --bs-glow: rgb(60 170 255 / 0.38);
+}
+
+html.theme-high-contrast {
+  --bs-sky: none;
+  --bs-planet: #000;
+  --bs-planet-edge: transparent;
+  --bs-glass: #000;
+  --bs-line: #facc15;
+  --bs-glow: transparent;
+}
+
+/* The sky behind every page, with the curve of a planet along the bottom. It never moves. */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+}
+body::before {
+  inset: 0;
+  background: var(--bs-stars), var(--bs-sky);
+}
+body::after {
+  left: 50%;
+  top: 84vh;
+  width: max(190vw, 1500px);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: var(--bs-planet);
+  box-shadow: 0 0 120px 30px var(--bs-planet);
+  opacity: 0.55;
+}
+/* The bright edge is for the start page, where no text crosses it */
+body:has(.home)::after {
+  box-shadow:
+    0 -1px 0 1px var(--bs-planet-edge),
+    0 -14px 70px -6px var(--bs-glow);
+  opacity: 0.8;
 }
 
 html {
@@ -33,6 +101,7 @@ html {
   background-color: var(--bs-bg);
   color: var(--color-slate-900);
   -webkit-tap-highlight-color: transparent;
+  scrollbar-color: var(--color-slate-400) transparent;
 }
 
 body {
@@ -96,56 +165,141 @@ html.reduced-motion *::after {
   min-width: 48px;
 }
 
-/* Raised card used on every screen */
+/* Glass card used on every screen */
 .panel {
-  background-color: var(--color-white);
-  border-radius: 1.5rem;
+  background-color: var(--bs-glass);
+  border-radius: 1.75rem;
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-slate-200) 80%, transparent),
-    0 12px 28px -18px rgb(21 30 71 / 0.28);
+    inset 0 0 0 1px var(--bs-line),
+    0 18px 40px -26px rgb(3 8 28 / 0.6);
 }
 
-/* Big learner buttons: a solid edge that presses in, so it is clear they were tapped */
+.glass-bar {
+  backdrop-filter: blur(14px);
+}
+
+/* A card lit by its subject colour, set with --c. Always deep enough for white text. */
+.beam {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 2rem;
+  color: #fff;
+  background: linear-gradient(150deg, var(--c), color-mix(in oklab, var(--c) 48%, #050a1c));
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.22),
+    0 20px 46px -24px var(--c);
+}
+.beam::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: repeating-radial-gradient(
+    circle at 100% 50%,
+    transparent 0 5.9rem,
+    rgb(255 255 255 / 0.16) 5.95rem 6rem,
+    transparent 6.05rem
+  );
+}
+
+/* A round world in its subject colour */
+.planet {
+  border-radius: 50%;
+  color: #fff;
+  background: radial-gradient(
+    circle at 32% 24%,
+    color-mix(in oklab, var(--c) 82%, #fff),
+    var(--c) 42%,
+    color-mix(in oklab, var(--c) 50%, #050a1c)
+  );
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.28),
+    0 0 34px -4px var(--c);
+}
+
+/* Camera corners around the picture a child is looking at */
+.focus-frame {
+  --b: 4px solid rgb(255 255 255 / 0.9);
+  position: relative;
+  padding: 14px;
+}
+.focus-frame > i {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+}
+.focus-frame > i:nth-of-type(1) { top: 0; left: 0; border-top: var(--b); border-left: var(--b); border-top-left-radius: 16px; }
+.focus-frame > i:nth-of-type(2) { top: 0; right: 0; border-top: var(--b); border-right: var(--b); border-top-right-radius: 16px; }
+.focus-frame > i:nth-of-type(3) { bottom: 0; left: 0; border-bottom: var(--b); border-left: var(--b); border-bottom-left-radius: 16px; }
+.focus-frame > i:nth-of-type(4) { bottom: 0; right: 0; border-bottom: var(--b); border-right: var(--b); border-bottom-right-radius: 16px; }
+
+/* Lit-up progress line */
+.meter {
+  display: block;
+  height: 0.75rem;
+  border-radius: 99px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-slate-500) 26%, transparent);
+}
+.meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--c), #7fe3ff);
+}
+
+/* Big learner buttons: they glow, and dip when tapped, so it is clear the tap worked */
 .btn-step {
-  --edge: var(--color-sky-800);
+  --lit: var(--bs-glow);
   min-height: 56px;
-  border-radius: 1.1rem;
+  border-radius: 1.25rem;
   font-family: var(--font-display);
   font-weight: 700;
   background-color: var(--color-sky-600);
+  background-image: linear-gradient(rgb(255 255 255 / 0.2), transparent 55%);
   color: var(--color-white);
-  box-shadow: 0 5px 0 var(--edge);
-  transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.3),
+    0 10px 26px -8px var(--lit);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
   cursor: pointer;
 }
 .btn-step:hover {
   filter: brightness(1.07);
 }
 .btn-step:active {
-  transform: translateY(4px);
-  box-shadow: 0 1px 0 var(--edge);
+  transform: scale(0.965);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3);
 }
 .btn-step:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 .btn-sun {
-  --edge: #c98a00;
+  --lit: rgb(255 180 40 / 0.6);
   background-color: var(--color-sun);
-  color: #151e47;
+  color: #0d1738;
 }
 .btn-go {
-  --edge: var(--color-emerald-900);
+  --lit: rgb(20 190 130 / 0.5);
   background-color: var(--color-emerald-700);
 }
 .btn-plain {
-  --edge: var(--color-slate-300);
   background-color: var(--color-white);
+  background-image: none;
   color: var(--color-slate-900);
-  box-shadow: 0 0 0 2px var(--edge), 0 5px 0 1px var(--edge);
+  box-shadow:
+    inset 0 0 0 2px var(--color-slate-300),
+    0 10px 24px -16px rgb(3 8 28 / 0.6);
+}
+.btn-plain:hover {
+  box-shadow:
+    inset 0 0 0 2px var(--color-sky-500),
+    0 0 22px -6px var(--bs-glow);
 }
 .btn-plain:active {
-  box-shadow: 0 0 0 2px var(--edge);
+  box-shadow: inset 0 0 0 2px var(--color-sky-500);
 }
 
 @keyframes bob {
@@ -170,6 +324,10 @@ html.reduced-motion *::after {
   aside,
   .no-print {
     display: none !important;
+  }
+  body::before,
+  body::after {
+    display: none;
   }
   .panel {
     box-shadow: none;
